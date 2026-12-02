@@ -105,9 +105,12 @@ const PhoneAppsPage = lazyPage(() =>
 );
 
 function Private({ children }: { children: ReactNode }) {
-  const { status } = useAuth();
+  const { status, user, mode } = useAuth();
   const location = useLocation();
   if (status === 'loading') return <Splash />;
+  // Opened with no network (just woke up): signed in, but the profile hasn't arrived. It keeps trying.
+  if (status === 'signedIn' && !user && mode === 'server')
+    return <Splash note="Can’t reach Gauntlet. Trying again…" />;
   if (status === 'signedOut')
     return <Navigate to="/login" replace state={{ next: location.pathname + location.search }} />;
   return children;
@@ -126,12 +129,14 @@ function AdminOnly({ children }: { children: ReactNode }) {
   return user.isAdmin && mode !== 'direct' ? children : <Navigate to="/" replace />;
 }
 
-function Splash() {
+function Splash({ note }: { note?: string }) {
   return (
     <div
       style={{
         minHeight: '100dvh',
         display: 'flex',
+        flexDirection: 'column',
+        gap: 16,
         alignItems: 'center',
         justifyContent: 'center',
       }}
@@ -143,6 +148,11 @@ function Splash() {
         alt="Gauntlet"
         style={{ borderRadius: 18 }}
       />
+      {note && (
+        <p role="status" className="muted" style={{ margin: 0, fontSize: 14 }}>
+          {note}
+        </p>
+      )}
     </div>
   );
 }

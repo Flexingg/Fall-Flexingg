@@ -5,6 +5,7 @@
  */
 import type { WallpaperResponse } from '@gauntlet/shared';
 import { registerPlugin } from '@capacitor/core';
+import { createChangeGate, debounced } from './changeGate';
 import { storage } from './storage';
 
 export const WALLPAPER_KEY = 'gauntlet.wallpaper';
@@ -29,14 +30,27 @@ interface GalaxyWallpaperPlugin {
 
 export const GalaxyWallpaper = registerPlugin<GalaxyWallpaperPlugin>('GalaxyWallpaper');
 
-let published: string | null = null;
+const gate = createChangeGate();
+let latest: string | null = null;
 
-/** Hand the wallpaper today's numbers. Skips the write when nothing changed. */
+function send() {
+  const json = latest;
+  if (!gate.shouldSend(json ?? '')) return;
+  storage
+    .set(WALLPAPER_KEY, json)
+    .then(() => gate.sent(json ?? ''))
+    .catch(() => undefined);
+}
+const flush = debounced(send, 1500);
+
+/** Hand the wallpaper today's numbers. Skips the write when nothing changed, and batches bursts. */
 export async function publishWallpaper(data: WallpaperResponse | null): Promise<void> {
-  const json = data ? JSON.stringify(data) : null;
-  if (json === published) return;
-  published = json;
-  await storage.set(WALLPAPER_KEY, json);
+  latest = data ? JSON.stringify(data) : null;
+  if (!data) {
+    // Signing out: take the numbers off the phone's wallpaper right away.
+    flush.cancel();
+    send();
+  } else flush();
 }
 
 export async function getQuality(): Promise<WallpaperQuality> {

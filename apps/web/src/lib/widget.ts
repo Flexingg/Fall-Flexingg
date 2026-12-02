@@ -4,6 +4,7 @@
  */
 import { registerPlugin } from '@capacitor/core';
 import type { WidgetSnapshot } from '@gauntlet/shared';
+import { createChangeGate, debounced } from './changeGate';
 import { isNative } from './platform';
 
 interface GauntletWidgetPlugin {
@@ -13,18 +14,28 @@ interface GauntletWidgetPlugin {
 
 const GauntletWidget = registerPlugin<GauntletWidgetPlugin>('GauntletWidget');
 
-let published: string | null = null;
-let publishedAt = 0;
 /** Even unchanged numbers are re-sent this often so the widget's "Updated" time stays honest. */
 const REFRESH_MS = 20 * 60_000;
+/** Refreshes that arrive together (a sync's follow-up looks) become one send. */
+const QUIET_MS = 1500;
 
-/** Skips the write when the numbers haven't changed recently (updatedAt aside). */
-export async function publishWidget(snapshot: WidgetSnapshot): Promise<void> {
-  if (!isNative) return;
+const gate = createChangeGate(REFRESH_MS);
+let latest: WidgetSnapshot | null = null;
+
+const flush = debounced(() => {
+  const snapshot = latest;
+  if (!snapshot) return;
   const { updatedAt: _ignored, ...rest } = snapshot;
   const key = JSON.stringify(rest);
-  if (key === published && Date.now() - publishedAt < REFRESH_MS) return;
-  await GauntletWidget.publish({ json: JSON.stringify(snapshot) });
-  published = key;
-  publishedAt = Date.now();
+  if (!gate.shouldSend(key)) return;
+  GauntletWidget.publish({ json: JSON.stringify(snapshot) })
+    .then(() => gate.sent(key))
+    .catch(() => undefined);
+}, QUIET_MS);
+
+/** Queues the numbers for the widget; sends only if they changed (updatedAt aside), after a quiet moment. */
+export async function publishWidget(snapshot: WidgetSnapshot): Promise<void> {
+  if (!isNative) return;
+  latest = snapshot;
+  flush();
 }
