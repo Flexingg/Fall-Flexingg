@@ -415,7 +415,7 @@ small .lvl {
   align-items: center;
   justify-content: center;
   padding: calc(var(--safe-top) + 24px) 24px calc(var(--safe-bottom) + 24px);
-  background: radial-gradient(circle at 50% 38%, #1a2000 0%, #0c0c0d 62%);
+  background: radial-gradient(circle at 50% 38%, var(--volt-deep) 0%, #0c0c0d 62%);
   text-align: center;
   overflow: hidden;
   cursor: pointer;

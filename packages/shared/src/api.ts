@@ -3,6 +3,7 @@
  * server (validation) and the clients (typing).
  */
 import { z } from 'zod';
+import { themePrefSchema, type ThemePref } from './theme.js';
 import { isDateString } from './dates.js';
 import type { ClockFormat, UnitSystem } from './format.js';
 import { isMetricKey, type MetricAggregate, type MetricGroup, type MetricKey } from './metrics.js';
@@ -111,6 +112,8 @@ export interface UserSettings {
   clock: ClockFormat | null;
   /** Number format (digit grouping, decimal mark) as a locale tag such as "de-DE". */
   locale: string | null;
+  /** The accent colour the person picked (hue and vividness); absent or null = the original lime. */
+  theme?: ThemePref | null;
 }
 
 export const updateMeSchema = z.object({
@@ -125,6 +128,8 @@ export const updateMeSchema = z.object({
       units: z.enum(['metric', 'imperial']).optional(),
       clock: z.enum(['12h', '24h']).optional(),
       locale: z.string().min(2).max(35).optional(),
+      /** null puts the original colour back. */
+      theme: themePrefSchema.nullable().optional(),
     })
     .optional(),
   visibility: z.enum(['private', 'public']).optional(),

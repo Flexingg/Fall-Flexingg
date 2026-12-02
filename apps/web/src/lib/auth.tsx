@@ -34,6 +34,7 @@ import {
   type Mode,
 } from './session';
 import { applyAccountSettings } from './display';
+import { applyAccountTheme } from './theme';
 import { storage } from './storage';
 
 type Status = 'loading' | 'signedOut' | 'signedIn';
@@ -77,7 +78,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
 
   // Units, clock and number format follow the account as soon as it is known.
-  useLayoutEffect(() => applyAccountSettings(user?.settings), [user?.settings]);
+  useLayoutEffect(() => {
+    applyAccountSettings(user?.settings);
+    applyAccountTheme(user?.settings);
+  }, [user?.settings]);
 
   useEffect(() => {
     let cancelled = false;

@@ -11,6 +11,14 @@
     <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <title>Gauntlet</title>
+    <script>
+      // The chosen theme colour, before the first paint (no flash of the default). The palette is
+      // worked out by lib/theme.ts and cached whole; this only copies it onto the page.
+      try {
+        var v = JSON.parse(localStorage.getItem('gauntlet.theme.vars') || 'null');
+        if (v) for (var k in v) document.documentElement.style.setProperty(k, v[k]);
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

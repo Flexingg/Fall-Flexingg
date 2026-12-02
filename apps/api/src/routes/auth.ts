@@ -16,6 +16,7 @@ import { pendingLogins } from '../db/schema.js';
 import { SparkyError, type SparkyUser } from '@gauntlet/sparky';
 import { findDemoUser, refreshDemo } from '../services/demo.js';
 import { syncUser } from '../services/sync.js';
+import { getTheme } from '../services/themeSetting.js';
 import { toMe, upsertFromSparky } from '../services/users.js';
 
 const TWO_FACTOR_TTL_MS = 5 * 60_000;
@@ -92,7 +93,11 @@ export function authRoutes(app: FastifyInstance, ctx: AppContext) {
         );
       const refreshToken = await issueRefreshToken(ctx, user.id);
       const tokens = await respondWithTokens(ctx, req, reply, user.id, refreshToken);
-      return { status: 'ok', ...tokens, user: toMe(user, ctx) } satisfies LoginResponse;
+      return {
+        status: 'ok',
+        ...tokens,
+        user: toMe(user, ctx, await getTheme(ctx, user.id)),
+      } satisfies LoginResponse;
     },
   );
 
@@ -192,7 +197,11 @@ async function finishLogin(
   void syncUser(ctx, user.id).catch((err) => ctx.log.warn({ err }, 'initial sync failed'));
   const refreshToken = await issueRefreshToken(ctx, user.id);
   const tokens = await respondWithTokens(ctx, req, reply, user.id, refreshToken);
-  return { status: 'ok', ...tokens, user: toMe(user, ctx) } satisfies LoginResponse;
+  return {
+    status: 'ok',
+    ...tokens,
+    user: toMe(user, ctx, await getTheme(ctx, user.id)),
+  } satisfies LoginResponse;
 }
 
 async function respondWithTokens(

@@ -5,8 +5,11 @@ import { App } from './App';
 import { ApiError } from './lib/api';
 import { AuthProvider } from './lib/auth';
 import { reloadForStaleChunk } from './lib/chunkReload';
+import { initTheme } from './lib/theme';
 import '@fontsource-variable/archivo/wdth.css';
 import './styles/global.css';
+
+initTheme();
 
 // A screen's file (or its styles) is gone after an update: get the new page, once.
 window.addEventListener('vite:preloadError', (e) => {

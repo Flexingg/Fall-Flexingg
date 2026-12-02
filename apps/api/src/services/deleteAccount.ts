@@ -50,6 +50,7 @@ export async function deleteAccount(ctx: AppContext, userId: string): Promise<De
     }
     // Their dismissed / pinned Today cards (routes/homeCards.ts keeps them in server_state).
     await tx.delete(serverState).where(eq(serverState.key, `home_cards:${userId}`));
+    await tx.delete(serverState).where(eq(serverState.key, `theme:${userId}`));
     await tx.delete(users).where(eq(users.id, userId));
     return { transferred };
   });
