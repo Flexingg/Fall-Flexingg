@@ -11,7 +11,8 @@
 }
 .bi-sheen {
   mix-blend-mode: screen;
-  animation: bi-sheen 4s ease-in-out infinite;
+  /* A few pulses, not forever: an endless blend-mode animation on every medal keeps the GPU awake. */
+  animation: bi-sheen 4s ease-in-out 3;
 }
 @keyframes bi-sheen {
   0%,

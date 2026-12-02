@@ -7,6 +7,8 @@ const target = process.env.API_PROXY ?? 'http://localhost:8080';
 const proxy = { '/api': { target }, '/downloads': { target } };
 
 export default defineConfig(({ mode }) => ({
+  // Lets the launch splash tell a new build (first launch after an update) from a repeat launch.
+  define: { __APP_BUILD__: JSON.stringify(Date.now().toString(36)) },
   plugins: [
     react(),
     // The Android app ships its assets inside the APK; no service worker there.

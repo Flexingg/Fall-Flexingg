@@ -2737,3 +2737,56 @@ test('the first screen does not download the whole app', async ({ page }) => {
   // Admin and the other screens are fetched later, once the app is idle.
   expect(scripts.some((u) => /\/assets\/AdminBadges-/.test(u))).toBe(false);
 });
+
+// Flaky-network tests: requests are failed from the page's side, which the service worker would bypass.
+test.describe('when the network drops', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  test('a failed refresh on a screen with data keeps the data, then recovers when the network is back', async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await signIn(page);
+    await expect(page.getByText('Weekend 100K').first()).toBeVisible();
+    await page.waitForLoadState('networkidle');
+
+    // The network drops (a phone just woke up): every request fails before reaching the server.
+    await page.route('**/api/**', (route) => route.abort('internetdisconnected'));
+    // Today looks again every minute; give its retries (about a minute of backoff) time to run out.
+    for (let i = 0; i < 24; i++) {
+      await page.clock.runFor(10_000);
+      await page.waitForTimeout(50);
+    }
+    await expect(page.getByTestId('stale-hint').first()).toBeVisible();
+    await expect(page.getByText('Weekend 100K').first()).toBeVisible();
+    await expect(page.locator('.error')).toHaveCount(0);
+    await expect(page.getByText("Can't reach Gauntlet")).toHaveCount(0);
+    await snap(page, '5z-offline-keeps-data');
+
+    // The network returns: the failed reads are retried straight away, no waiting for the next poll.
+    await page.unroute('**/api/**');
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await page.clock.runFor(1000);
+    await expect(page.getByTestId('stale-hint')).toHaveCount(0);
+    await expect(page.getByText('Weekend 100K').first()).toBeVisible();
+  });
+
+  test('opening the app with no network says so, then carries on when it is back', async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await signIn(page);
+    await page.waitForLoadState('networkidle');
+    // Launch while the phone has no network yet: nothing to show, so the message stays.
+    await page.route('**/api/**', (route) => route.abort('internetdisconnected'));
+    await page.goto('/');
+    await expect(page.getByText(/Can.t reach Gauntlet/).first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Today' })).toHaveCount(0);
+    // The network comes back: no login screen, no manual reload.
+    await page.unroute('**/api/**');
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await page.clock.runFor(10_000);
+    await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
+    await expect(page.getByText('Weekend 100K').first()).toBeVisible();
+  });
+});
