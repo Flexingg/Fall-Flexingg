@@ -103,6 +103,14 @@ describe('demo account', () => {
     expect(solo.myScore).not.toBeNull();
   });
 
+  it('lets the demo account close and pin its own Today cards', async () => {
+    const r = await call<{ dismissed: string[] }>('POST', '/api/me/home-cards', {
+      dismiss: ['review:year:2026'],
+    });
+    expect(r.status).toBe(200);
+    expect(r.body.dismissed).toEqual(['review:year:2026']);
+  });
+
   it('switches off what needs a real SparkyFitness or other people', async () => {
     expect((await call('DELETE', '/api/me')).status).toBe(403);
     expect((await call('PATCH', '/api/me', { visibility: 'public' })).status).toBe(403);
