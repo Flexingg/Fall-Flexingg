@@ -76,8 +76,11 @@ public class GauntletWidgetProvider extends AppWidgetProvider {
     }
 
     private static PendingIntent openApp(Context ctx) {
-        Intent launch = ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());
-        if (launch == null) launch = new Intent(ctx, MainActivity.class);
+        // Name MainActivity directly: the launcher entry is one of several icon aliases (AppIconPlugin).
+        Intent launch = new Intent(ctx, MainActivity.class);
+        launch.setAction(Intent.ACTION_MAIN);
+        launch.addCategory(Intent.CATEGORY_LAUNCHER);
+        launch.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
         return PendingIntent.getActivity(
                 ctx, 1, launch, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
@@ -111,6 +114,7 @@ public class GauntletWidgetProvider extends AppWidgetProvider {
         // Yesterday's numbers are not today's: show dashes rather than last night's totals.
         boolean usable = data != null && sameDay;
         int textColor = stale ? TEXT_STALE : TEXT;
+        WidgetPalette palette = data == null ? WidgetPalette.DEFAULT : data.palette;
 
         float[] fractions = usable
                 ? new float[] {
@@ -120,7 +124,7 @@ public class GauntletWidgetProvider extends AppWidgetProvider {
                 }
                 : new float[] {0f, 0f, 0f};
         float density = ctx.getResources().getDisplayMetrics().density;
-        Bitmap rings = RingsRenderer.draw(Math.round((wide ? 76 : 96) * density), fractions);
+        Bitmap rings = RingsRenderer.draw(Math.round((wide ? 76 : 96) * density), fractions, palette);
 
         RemoteViews rv = new RemoteViews(ctx.getPackageName(), wide ? R.layout.widget_wide : R.layout.widget_small);
         rv.setImageViewBitmap(R.id.w_rings, rings);
@@ -139,6 +143,10 @@ public class GauntletWidgetProvider extends AppWidgetProvider {
         }
         rv.setTextViewText(R.id.w_status, status);
 
+        // The legend dots match the rings.
+        rv.setTextColor(R.id.w_dot_1, palette.ring1);
+        rv.setTextColor(R.id.w_dot_2, palette.ring2);
+        rv.setTextColor(R.id.w_dot_3, palette.ring3);
         rv.setTextViewText(R.id.w_row_steps, row(data == null ? "Steps" : data.rings[0].label, data == null ? null : data.rings[0], usable));
         rv.setTextViewText(R.id.w_row_cal, row(data == null ? "Active kcal" : data.rings[1].label, data == null ? null : data.rings[1], usable));
         rv.setTextViewText(R.id.w_row_min, row(data == null ? "Active min" : data.rings[2].label, data == null ? null : data.rings[2], usable));

@@ -18,6 +18,7 @@ import {
 import { useAuth } from '../lib/auth';
 import { updateSettings } from '../lib/session';
 import { chooseTheme, resetTheme, useTheme } from '../lib/theme';
+import { AppIconSetting } from './AppIconSetting';
 import { Rings } from './Rings';
 import { toast } from './ui';
 import '../styles/theme.css';
@@ -205,6 +206,8 @@ export function ThemeSettings() {
             <span>steps</span>
           </div>
         </div>
+
+        <AppIconSetting />
 
         <button
           type="button"

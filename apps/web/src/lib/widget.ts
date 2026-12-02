@@ -1,11 +1,12 @@
 /**
- * Hands the Android home-screen widget and the Wear OS tile their numbers. Native code keeps the
+ * Hands the Android home-screen widget and the Wear OS tile their numbers (and the theme colours the widget paints with). Native code keeps the
  * latest snapshot and redraws; nothing happens off Android.
  */
 import { registerPlugin } from '@capacitor/core';
-import type { WidgetSnapshot } from '@gauntlet/shared';
+import { withWidgetPalette, type WidgetSnapshot } from '@gauntlet/shared';
 import { createChangeGate, debounced } from './changeGate';
 import { isNative } from './platform';
+import { getTheme } from './theme';
 
 interface GauntletWidgetPlugin {
   /** Stores the JSON, redraws every widget and sends it to a paired watch. */
@@ -25,10 +26,13 @@ let latest: WidgetSnapshot | null = null;
 const flush = debounced(() => {
   const snapshot = latest;
   if (!snapshot) return;
-  const { updatedAt: _ignored, ...rest } = snapshot;
+  // The theme palette travels with the numbers and is part of the fingerprint, so picking a new
+  // colour re-sends at once even though the numbers didn't change.
+  const payload = withWidgetPalette(snapshot, getTheme());
+  const { updatedAt: _ignored, ...rest } = payload;
   const key = JSON.stringify(rest);
   if (!gate.shouldSend(key)) return;
-  GauntletWidget.publish({ json: JSON.stringify(snapshot) })
+  GauntletWidget.publish({ json: JSON.stringify(payload) })
     .then(() => gate.sent(key))
     .catch(() => undefined);
 }, QUIET_MS);
