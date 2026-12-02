@@ -359,7 +359,7 @@ test('new metrics: bulk vs cut leaderboard, weight target, one-lift challenge, f
   await snap(page, '19-one-lift');
   await page.getByRole('button', { name: 'Start challenge' }).click();
   await expect(page.getByRole('heading', { name: 'Squat Max' })).toBeVisible();
-  await expect(page.getByText('Squat max · Best single day')).toBeVisible();
+  await expect(page.getByText('Heaviest Squat · Best single day')).toBeVisible();
 });
 
 test('picks custom dates in the past, then edits visibility but not dates', async ({ page }) => {
@@ -2924,4 +2924,67 @@ test.describe('when the network drops', () => {
     await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
     await expect(page.getByText('Weekend 100K').first()).toBeVisible();
   });
+});
+
+test('starts a deep-sleep challenge with an explicit sharing note, and shows a fastest-mile leaderboard', async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.goto('/c/new');
+  await expect(page.getByRole('heading', { name: 'New challenge' })).toBeVisible();
+
+  // Sleep has its own group, with plain descriptions of how each stat is won.
+  const sleep = page.getByRole('group', { name: 'Sleep', exact: true });
+  await sleep.getByRole('button', { name: 'Deep sleep' }).click();
+  await expect(page.getByText('Hours a night, most wins').first()).toBeVisible();
+  await expect(
+    page.getByText("Everyone in this challenge will see each other's deep sleep"),
+  ).toBeVisible();
+  // The way of winning is worded for nights, not days.
+  const how = page.getByLabel('How to win');
+  await expect(how.locator('option')).toHaveText([
+    'Average per night',
+    'Best single night',
+    'Longest streak of nights',
+  ]);
+  await sleep.getByRole('button', { name: 'Time to fall asleep' }).click();
+  await expect(page.getByText('Minutes to nod off, fewest wins').first()).toBeVisible();
+  await sleep.getByRole('button', { name: 'Deep sleep' }).click();
+  await page.getByRole('note').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await snap(page, '5y-new-challenge-sleep-metrics');
+
+  // It cannot start until the sharing is confirmed.
+  const start = page.getByRole('button', { name: 'Start challenge' });
+  await expect(start).toBeDisabled();
+  await page.getByLabel('I understand and want to share this').check();
+  await page.getByLabel('Challenge name').fill('Deep sleepers');
+  await page.getByLabel('Invite Maya Rodriguez').click();
+  await start.click();
+  await expect(page.getByRole('heading', { name: 'Deep sleepers' })).toBeVisible();
+  await expect(
+    page.getByText("Everyone in this challenge will see each other's deep sleep"),
+  ).toBeVisible();
+
+  // A speed race, set up in the picker, shows the race distance and the honest wording.
+  await page.goto('/c/new');
+  await page
+    .getByRole('group', { name: 'Activity' })
+    .getByRole('button', { name: 'Speed race' })
+    .click();
+  await page.getByLabel('Race distance').selectOption({ label: '10K' });
+  await expect(page.getByText(/average pace of a run of at least that distance/)).toBeVisible();
+  await expect(page.getByLabel('How to win').locator('option')).toHaveText([
+    'Best single effort',
+    'Average across your efforts',
+  ]);
+
+  // A fastest-mile challenge: the quickest time ranks first.
+  await page.goto('/challenges');
+  await page.getByText('Fastest Mile').first().click();
+  await expect(page.getByRole('heading', { name: 'Fastest Mile' })).toBeVisible();
+  await expect(page.getByText(/Fastest mile/).first()).toBeVisible();
+  await expect(page.getByText(/\d+:\d{2}/).first()).toBeVisible();
+  const rows = page.locator('.list .item');
+  await expect(rows.first()).toContainText('Maya');
+  await snap(page, '5y-fastest-mile');
 });

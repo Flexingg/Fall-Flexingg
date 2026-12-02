@@ -32,6 +32,8 @@ export interface FetchOptions {
   customMetrics?: Record<string, MetricAggregate>;
   /** Exercises (lower case) wanted for per-exercise strength metrics. */
   lifts?: string[];
+  /** Speed-race metric keys (`pace:run:5000`) wanted by the user's challenges. */
+  paces?: string[];
   /** The person's time zone (fasts count on the day they end). */
   timezone?: string;
   /**
@@ -195,6 +197,7 @@ export async function fetchMerged(
           : []),
       ]),
     ],
+    paces: opts.paces,
     timezone: opts.timezone,
     priorities: opts.priorities,
   });

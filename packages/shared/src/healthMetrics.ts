@@ -1,7 +1,9 @@
 /**
  * The Health Connect types Gauntlet reads back from SparkyFitness and shows on the day screen and
- * Trends (0.17). They are personal health data, not challenge metrics: they are never scored, never
- * offered as a challenge metric, and only ever shown to their owner (like weight).
+ * Trends (0.17). They are personal health data, only ever shown to their owner (like weight), with
+ * one deliberate exception: a few (heart rate variability, VO2 max, floors; see metrics.ts, `health`)
+ * can be competed on. Only a challenge the owner has chosen to share that metric in (explicit consent
+ * when it is created) shows its values, to that challenge's people, and nothing else of the rest.
  *
  * `categories` are the SparkyFitness custom measurement names the phone writes them under (see
  * apps/web/src/lib/healthRecords.ts); `fromSparky` marks the few SparkyFitness keeps in a dedicated

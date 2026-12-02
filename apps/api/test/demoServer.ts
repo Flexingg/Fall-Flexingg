@@ -57,6 +57,60 @@ const users: Record<string, FakeUser> = {};
 for (const [id, name, email] of people)
   users[id] = fake.addUser({ id: `sparky-${id}`, email, password: 'demo', name });
 
+/**
+ * A night with real stages (so sleep-stage challenges have data): a short wait to fall asleep, then
+ * light, deep and REM adding up to `asleep` seconds, with a few minutes awake in the middle. Each
+ * person sleeps a little differently so the leaderboards have an order.
+ */
+const SLEEPER: Record<string, { deep: number; rem: number; wait: number }> = {
+  you: { deep: 0.2, rem: 0.22, wait: 14 },
+  maya: { deep: 0.24, rem: 0.2, wait: 9 },
+  dre: { deep: 0.17, rem: 0.24, wait: 21 },
+  sam: { deep: 0.19, rem: 0.2, wait: 17 },
+  jordan: { deep: 0.15, rem: 0.2, wait: 25 },
+  riley: { deep: 0.21, rem: 0.21, wait: 12 },
+};
+function sleepNight(date: string, asleep: number, who: string) {
+  const k = SLEEPER[who] ?? SLEEPER.you!;
+  const bed = Date.parse(`${addDays(date, -1)}T22:30:00Z`);
+  let t = bed;
+  const stage = (type: string, secs: number) => {
+    const from = t;
+    t += secs * 1000;
+    return {
+      stage_type: type,
+      start_time: new Date(from).toISOString(),
+      end_time: new Date(t).toISOString(),
+      duration_in_seconds: secs,
+    };
+  };
+  const deep = Math.round(asleep * k.deep);
+  const rem = Math.round(asleep * k.rem);
+  const light = asleep - deep - rem;
+  const stage_events = [
+    stage('awake', k.wait * 60),
+    stage('light', Math.round(light / 2)),
+    stage('deep', deep),
+    stage('awake', 8 * 60),
+    stage('rem', rem),
+    stage('light', light - Math.round(light / 2)),
+  ];
+  return {
+    bedtime: new Date(bed).toISOString(),
+    wake_time: new Date(t).toISOString(),
+    stage_events,
+  };
+}
+/** Minutes a kilometre takes each person on a run, so a speed race has an order. */
+const RUN_PACE: Record<string, number> = {
+  you: 5.6,
+  maya: 5.0,
+  dre: 6.2,
+  sam: 6.6,
+  jordan: 6.9,
+  riley: 5.3,
+};
+
 // Two weeks of history; distance in metres, steps, minutes.
 const profile: Record<string, { km: number[]; steps: number[]; source: string }> = {
   you: {
@@ -124,7 +178,7 @@ for (const [id, p] of Object.entries(profile)) {
       u.exerciseEntries.push({
         entry_date: date,
         exercise_name: 'Running',
-        duration_minutes: Math.round(km * 6),
+        duration_minutes: Math.round(km * (RUN_PACE[id] ?? 6) * 10) / 10,
         calories_burned: Math.round(km * 60),
         exercise_source: p.source,
         distance: km,
@@ -132,10 +186,12 @@ for (const [id, p] of Object.entries(profile)) {
         start_time: `${date}T07:30:00Z`,
       });
     }
+    const asleep = Math.round((6.5 + ((i + id.length) % 4) * 0.4) * 3600);
     u.sleep.push({
       entry_date: date,
-      time_asleep_in_seconds: (6.5 + ((i + id.length) % 4) * 0.4) * 3600,
+      time_asleep_in_seconds: asleep,
       source: p.source,
+      ...sleepNight(date, asleep, id),
     });
   });
 }
@@ -574,6 +630,32 @@ const fast = await call<{ id: string }>('you', 'POST', '/api/challenges', {
   inviteUserIds: [ids.dre],
 });
 await call('dre', 'POST', `/api/challenges/${fast.id}/respond`, { accept: true });
+
+// Sleep stages and speed races: the same leaderboard machinery on new metrics. Sharing sleep is
+// explicit (shareHealth), as in the app.
+const deep = await call<{ id: string }>('maya', 'POST', '/api/challenges', {
+  name: 'Deep Sleep Cup',
+  metric: 'sleep_deep',
+  scoring: 'daily_avg',
+  startDate: d(-5),
+  endDate: d(4),
+  timezone: TZ,
+  inviteUserIds: [ids.you, ids.dre],
+  shareHealth: true,
+});
+for (const id of ['you', 'dre'])
+  await call(id, 'POST', `/api/challenges/${deep.id}/respond`, { accept: true });
+const mile = await call<{ id: string }>('dre', 'POST', '/api/challenges', {
+  name: 'Fastest Mile',
+  metric: 'pace:run:1609',
+  scoring: 'best_day',
+  startDate: d(-10),
+  endDate: d(3),
+  timezone: TZ,
+  inviteUserIds: [ids.you, ids.maya],
+});
+for (const id of ['you', 'maya'])
+  await call(id, 'POST', `/api/challenges/${mile.id}/respond`, { accept: true });
 
 // Two challenges against yourself: a total to reach, and beating your own past week.
 await call('you', 'POST', '/api/challenges', {

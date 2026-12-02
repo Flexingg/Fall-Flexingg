@@ -37,6 +37,7 @@ export function ProgressChart({
   scale = 1,
   caption,
   axisDate,
+  axis,
 }: {
   data: ChallengeProgress;
   /** Axis labels show value × scale (for example km shown as miles). */
@@ -47,6 +48,8 @@ export function ProgressChart({
   caption?: string;
   /** Wording for the dates along the bottom, for long ranges that cross years. */
   axisDate?: (iso: string) => string;
+  /** Wording for the numbers up the side, when plain compact numbers don't suit (race times). */
+  axis?: (v: number) => string;
 }) {
   const { dates, series, lowerIsBetter } = data;
   const [hover, setHover] = useState<number | null>(null);
@@ -156,7 +159,7 @@ export function ProgressChart({
                 strokeWidth={1}
               />
               <text x={M.l - 6} y={y(t) + 4} textAnchor="end" fontSize="10" fill="var(--muted)">
-                {fmtCompact(t * scale)}
+                {axis ? axis(t) : fmtCompact(t * scale)}
               </text>
             </g>
           ))}
