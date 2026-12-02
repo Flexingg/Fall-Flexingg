@@ -10,7 +10,7 @@
 import { and, asc, eq, ne } from 'drizzle-orm';
 import { revokeAllRefreshTokens } from '../auth.js';
 import type { AppContext } from '../context.js';
-import { challengeParticipants, challenges, users } from '../db/schema.js';
+import { challengeParticipants, challenges, serverState, users } from '../db/schema.js';
 import { getUser, sparkyToken } from './users.js';
 
 export interface DeleteResult {
@@ -48,6 +48,8 @@ export async function deleteAccount(ctx: AppContext, userId: string): Promise<De
       await tx.update(challenges).set({ createdBy: heir.userId }).where(eq(challenges.id, id));
       transferred++;
     }
+    // Their dismissed / pinned Today cards (routes/homeCards.ts keeps them in server_state).
+    await tx.delete(serverState).where(eq(serverState.key, `home_cards:${userId}`));
     await tx.delete(users).where(eq(users.id, userId));
     return { transferred };
   });

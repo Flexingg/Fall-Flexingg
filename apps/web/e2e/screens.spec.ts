@@ -2737,3 +2737,50 @@ test('the first screen does not download the whole app', async ({ page }) => {
   // Admin and the other screens are fetched later, once the app is idle.
   expect(scripts.some((u) => /\/assets\/AdminBadges-/.test(u))).toBe(false);
 });
+
+test('Today is calm: review cards can be dismissed for good, pinned, and brought back', async ({
+  page,
+}) => {
+  await demoSignIn(page);
+  // The 3rd of next month, so last month's review is on offer.
+  const now = new Date();
+  await page.clock.setFixedTime(
+    new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 3, 12)),
+  );
+  await page.goto('/');
+  const review = page.getByRole('link', {
+    name: new RegExp(`Your ${MONTH_NAMES[now.getUTCMonth()]} in review`),
+  });
+  await expect(review).toBeVisible();
+  await snap(page, '5x-home-calm');
+
+  // Close it: gone, and still gone after a reload (it is saved on the account).
+  await page
+    .getByTestId('today-card')
+    .filter({ has: review })
+    .getByRole('button', { name: 'Dismiss this card' })
+    .click();
+  await expect(review).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
+  await expect(page.getByTestId('restore-cards')).toBeVisible();
+  await expect(review).toHaveCount(0);
+  // The review is still on Me.
+  await page.goto('/me');
+  await expect(page.getByRole('link', { name: /in review|\d{4}$/ }).first()).toBeVisible();
+
+  // Bring it back, then pin it from the long-press menu.
+  await page.goto('/');
+  await page.getByTestId('restore-cards').click();
+  await expect(review).toBeVisible();
+  await review.click({ button: 'right' });
+  await page.getByRole('button', { name: 'Keep on Today' }).click();
+  await expect(page.getByRole('button', { name: 'Unpin this card' })).toBeVisible();
+  await page.reload();
+  await expect(review).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Unpin this card' })).toBeVisible();
+
+  // Leave the demo account as we found it.
+  await page.getByRole('button', { name: 'Unpin this card' }).click();
+  await expect(page.getByRole('button', { name: 'Unpin this card' })).toHaveCount(0);
+});

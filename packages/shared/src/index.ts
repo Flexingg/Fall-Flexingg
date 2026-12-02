@@ -33,3 +33,4 @@ export * from './statSourceMeta.js';
 export * from './hcApps.js';
 export * from './hcAppsSeen.js';
 export * from './sleepDays.js';
+export * from './homeCards.js';

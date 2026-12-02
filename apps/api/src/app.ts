@@ -36,6 +36,7 @@ import { socialRoutes } from './routes/social.js';
 import { notificationRoutes } from './routes/notifications.js';
 import { pushRoutes } from './routes/push.js';
 import { reviewRoutes } from './routes/review.js';
+import { homeCardsRoutes } from './routes/homeCards.js';
 import { badgeSuggestionRoutes } from './routes/badgeSuggestions.js';
 import { registerPushDelivery } from './services/push.js';
 import { SparkyError } from '@gauntlet/sparky';
@@ -134,6 +135,7 @@ export async function buildApp(
   notificationRoutes(app, full);
   pushRoutes(app, full);
   reviewRoutes(app, full);
+  homeCardsRoutes(app, full);
   badgeSuggestionRoutes(app, full);
   registerPushDelivery();
   downloadRoutes(app, full.cfg);
