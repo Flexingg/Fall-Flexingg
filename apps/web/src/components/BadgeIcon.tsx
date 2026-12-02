@@ -12,6 +12,7 @@ import {
 } from '@gauntlet/shared';
 import { useId } from 'react';
 import { getApiBase } from '../lib/api';
+import { accentHex } from '../lib/theme';
 import '../styles/badges.css';
 
 export type Medal = TierName | 'single';
@@ -21,7 +22,10 @@ export const MEDAL_COLORS: Record<Medal, string> = {
   silver: '#c0c6cf',
   gold: '#f2c94c',
   platinum: '#b8f3ff',
-  single: '#c6ff00',
+  /** One-tier badges wear the theme accent. */
+  get single() {
+    return accentHex();
+  },
 };
 const LOCKED = '#5a5a60';
 

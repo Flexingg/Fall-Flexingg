@@ -1,7 +1,11 @@
 /* Month / year in review (full-screen story) and the calendar heatmap on profiles. */
 
 /* ---------- Story ---------- */
+/* Each card takes its colour from the theme's wheel: the accent, then triadic and complementary
+   neighbours (--story-N come from lib/theme.ts). --sc is the colour, --sc-ink readable text on it. */
 .story {
+  --sc: var(--story-0);
+  --sc-ink: var(--story-0-ink);
   position: fixed;
   inset: 0;
   z-index: 60;
@@ -25,7 +29,7 @@
   background: var(--line-2);
 }
 .story-bars i.done {
-  background: var(--volt);
+  background: var(--sc);
 }
 .story-top {
   display: flex;
@@ -77,7 +81,7 @@
   width: 67%;
 }
 .story-tap:focus-visible {
-  outline: 2px solid var(--volt);
+  outline: 2px solid var(--sc);
   outline-offset: -4px;
 }
 .story-card {
@@ -94,8 +98,8 @@
   pointer-events: none;
 }
 .story-card.lime {
-  background: var(--volt);
-  color: var(--volt-ink);
+  background: var(--sc);
+  color: var(--sc-ink);
 }
 @media (prefers-reduced-motion: no-preference) {
   .story-card {
@@ -128,11 +132,11 @@
   font-weight: 900;
   letter-spacing: -0.05em;
   line-height: 0.95;
-  color: var(--volt);
+  color: var(--sc);
   overflow-wrap: anywhere;
 }
 .story-card.lime .story-big {
-  color: var(--volt-ink);
+  color: var(--sc-ink);
 }
 .story-title {
   font-size: clamp(34px, 12vw, 54px);
@@ -155,10 +159,10 @@
   opacity: 0.75;
 }
 .story-up {
-  color: var(--volt);
+  color: var(--sc);
 }
 .story-card.lime .story-up {
-  color: var(--volt-ink);
+  color: var(--sc-ink);
 }
 .story-grid {
   display: grid;
@@ -172,7 +176,7 @@
   font-weight: 900;
   letter-spacing: -0.04em;
   line-height: 1;
-  color: var(--volt);
+  color: var(--sc);
 }
 .story-grid span {
   font-size: 14px;
@@ -196,7 +200,7 @@
   padding-bottom: 8px;
 }
 .story-list b {
-  color: var(--volt);
+  color: var(--sc);
 }
 .story-actions {
   display: flex;
@@ -206,13 +210,26 @@
   pointer-events: auto;
 }
 .story-card.lime .btn.dark {
-  background: var(--volt-ink);
-  color: var(--volt);
+  background: var(--sc-ink);
+  color: var(--sc);
 }
 .story-card.lime .btn.ghost {
   background: transparent;
-  border: 2px solid var(--volt-ink);
-  color: var(--volt-ink);
+  border: 2px solid var(--sc-ink);
+  color: var(--sc-ink);
+}
+
+.story.c1 {
+  --sc: var(--story-1);
+  --sc-ink: var(--story-1-ink);
+}
+.story.c2 {
+  --sc: var(--story-2);
+  --sc-ink: var(--story-2-ink);
+}
+.story.c3 {
+  --sc: var(--story-3);
+  --sc-ink: var(--story-3-ink);
 }
 
 /* Review entry points (Today, Me). */

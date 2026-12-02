@@ -2,6 +2,7 @@ import type { MeUser } from '@gauntlet/shared';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { DisplaySettings } from '../components/DisplaySettings';
+import { ThemeSettings } from '../components/ThemeSettings';
 import { Icon } from '../components/Icon';
 import { LevelChip } from '../components/LevelChip';
 import { LevelPill } from '../components/TodayBadges';
@@ -227,6 +228,7 @@ export function MePage() {
       </div>
 
       <DisplaySettings />
+      <ThemeSettings />
       {!direct && <PastReviews />}
 
       {android.data && !isNative && (

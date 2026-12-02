@@ -41,6 +41,7 @@ import { challengeParticipants, dailyMetrics, rankSnapshots, users } from '../db
 import { listForUser } from '../services/challenges.js';
 import { deleteAccount } from '../services/deleteAccount.js';
 import { displayOf, saveDisplay } from '../services/display.js';
+import { getTheme, saveTheme } from '../services/themeSetting.js';
 import { syncUser } from '../services/sync.js';
 import {
   demoBlocked,
@@ -126,7 +127,9 @@ const WALLPAPER_METRICS = [
 export function meRoutes(app: FastifyInstance, ctx: AppContext) {
   const auth = { preHandler: requireUser(ctx) };
 
-  app.get('/api/me', auth, async (req) => toMe(await getUser(ctx, req.userId), ctx));
+  app.get('/api/me', auth, async (req) =>
+    toMe(await getUser(ctx, req.userId), ctx, await getTheme(ctx, req.userId)),
+  );
 
   app.patch('/api/me', auth, async (req) => {
     if (req.isDemo) throw demoBlocked();
@@ -163,9 +166,10 @@ export function meRoutes(app: FastifyInstance, ctx: AppContext) {
         clock: display.clock,
         locale: display.locale,
       });
+    if (display?.theme !== undefined) await saveTheme(ctx, req.userId, display.theme);
     if (Object.keys(changes).length)
       await ctx.db.update(users).set(changes).where(eq(users.id, req.userId));
-    return toMe(await getUser(ctx, req.userId), ctx);
+    return toMe(await getUser(ctx, req.userId), ctx, await getTheme(ctx, req.userId));
   });
 
   /** Pull fresh data from SparkyFitness now (pull-to-refresh). */

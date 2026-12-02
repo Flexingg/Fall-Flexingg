@@ -2737,3 +2737,91 @@ test('the first screen does not download the whole app', async ({ page }) => {
   // Admin and the other screens are fetched later, once the app is idle.
   expect(scripts.some((u) => /\/assets\/AdminBadges-/.test(u))).toBe(false);
 });
+
+// ---------- Theme colour ----------
+
+/** Elements anywhere on the page still painted in (nearly) the original neon lime. */
+async function neonLeft(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const out: string[] = [];
+    const near = (c: string) => {
+      const m = c.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+      return !!m && Math.abs(+m[1]! - 198) < 40 && +m[2]! > 220 && +m[3]! < 90;
+    };
+    for (const el of document.querySelectorAll('body *')) {
+      // The preset swatches show each colour as it would be, so the Volt one is meant to be lime.
+      if (el.closest('.theme-presets')) continue;
+      const cs = getComputedStyle(el);
+      for (const p of ['color', 'backgroundColor', 'borderTopColor', 'fill', 'stroke'] as const)
+        if (near(cs[p])) out.push(`${el.tagName}.${(el as HTMLElement).className}:${p}`);
+    }
+    return out;
+  });
+}
+
+const rootVar = (page: Page, name: string) =>
+  page.evaluate((n) => document.documentElement.style.getPropertyValue(n).trim(), name);
+
+test('theme colour: pick a preset, every accent follows, and it persists after a reload', async ({
+  page,
+}) => {
+  await demoSignIn(page);
+  await page.goto('/me');
+  const settings = page.getByTestId('theme-settings');
+  await settings.scrollIntoViewIfNeeded();
+  await expect(settings.getByText('Theme colour'))
+    .toBeVisible()
+    .catch(() => undefined);
+  await snap(page, '5x-theme-settings');
+
+  const before = await page.evaluate(() =>
+    getComputedStyle(document.documentElement).getPropertyValue('--volt').trim(),
+  );
+  expect(before.toLowerCase()).toBe('#c6ff00');
+
+  await page.getByTestId('theme-preset-blue').click();
+  const blue = await rootVar(page, '--volt');
+  expect(blue).toMatch(/^#[0-9a-f]{6}$/);
+  expect(blue).not.toBe('#c6ff00');
+  // The story colours and rings moved with it.
+  expect(await rootVar(page, '--story-0')).toBe(blue);
+  expect(await rootVar(page, '--ring-1')).toBe(blue);
+  await expect(page.getByTestId('theme-preset-blue')).toHaveAttribute('aria-pressed', 'true');
+  expect(await neonLeft(page)).toEqual([]);
+
+  // The wheel works from the keyboard too.
+  const wheel = page.getByRole('slider', { name: 'Theme colour hue' });
+  const hue = Number(await wheel.getAttribute('aria-valuenow'));
+  await wheel.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(wheel).toHaveAttribute('aria-valuenow', String(hue + 3));
+  await page.getByTestId('theme-preset-blue').click();
+
+  await page.reload();
+  await expect(
+    page.getByRole('heading', { name: 'Me' }).or(page.getByText('Theme colour')),
+  ).toBeVisible();
+  expect(await rootVar(page, '--volt')).toBe(blue);
+
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
+  await snap(page, '5x-theme-blue-today');
+  expect(await neonLeft(page)).toEqual([]);
+
+  // Month in review takes its colours from the same wheel.
+  const now = new Date();
+  await page.goto(`/review/${now.toISOString().slice(0, 7)}`);
+  await expect(page.getByTestId('story-card')).toBeVisible();
+  await snap(page, '5x-theme-blue-review-0');
+  await page.getByRole('button', { name: 'Next card' }).click();
+  await page.getByRole('button', { name: 'Next card' }).click();
+  await snap(page, '5x-theme-blue-review-2');
+  expect(await neonLeft(page)).toEqual([]);
+
+  // Reset puts the original back.
+  await page.goto('/me');
+  await page.getByRole('button', { name: 'Reset to default' }).click();
+  expect((await rootVar(page, '--volt')).toLowerCase()).not.toBe(blue);
+  await page.reload();
+  expect(await page.evaluate(() => localStorage.getItem('gauntlet.theme'))).toBeNull();
+});

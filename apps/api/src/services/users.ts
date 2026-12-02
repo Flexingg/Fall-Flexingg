@@ -1,4 +1,4 @@
-import { initials, levelFor, type MeUser, type PublicUser } from '@gauntlet/shared';
+import { initials, levelFor, type MeUser, type PublicUser, type ThemePref } from '@gauntlet/shared';
 import { eq, inArray } from 'drizzle-orm';
 import type { AppContext } from '../context.js';
 import { HttpError, notFound } from '../context.js';
@@ -41,7 +41,11 @@ export function isAdmin(ctx: Pick<AppContext, 'cfg'>, u: Pick<UserRow, 'email'>)
   return ctx.cfg.adminEmails.has(u.email.toLowerCase());
 }
 
-export function toMe(u: UserRow, ctx: Pick<AppContext, 'cfg'>): MeUser {
+export function toMe(
+  u: UserRow,
+  ctx: Pick<AppContext, 'cfg'>,
+  theme: ThemePref | null = null,
+): MeUser {
   return {
     ...toPublicUser(u),
     email: u.email,
@@ -54,6 +58,7 @@ export function toMe(u: UserRow, ctx: Pick<AppContext, 'cfg'>): MeUser {
       units: savedDisplay(u).units ?? null,
       clock: savedDisplay(u).clock ?? null,
       locale: savedDisplay(u).locale ?? null,
+      theme,
     },
     sparkyKeyStatus: u.keyStatus,
     visibility: u.visibility,
