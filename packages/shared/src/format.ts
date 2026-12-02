@@ -33,6 +33,13 @@ export const L_PER_FLOZ = 0.0295735295625;
 /** A US (short) ton is 2,000 pounds. */
 const LB_PER_TON = 2000;
 
+/**
+ * Two stored units that are not plain labels. `hm` is a length of time stored in hours and written
+ * "1 h 24 min". `time` is a race time stored in seconds and written "22:45" or "1:05:30".
+ */
+export const HOURS_MINUTES = 'hm';
+export const RACE_TIME = 'time';
+
 export const isUnitSystem = (v: unknown): v is UnitSystem => v === 'metric' || v === 'imperial';
 export const isClockFormat = (v: unknown): v is ClockFormat => v === '12h' || v === '24h';
 
@@ -173,6 +180,9 @@ export function toDisplayUnit(
   decimals: number,
   units: UnitSystem,
 ): Quantity {
+  // Hours shown as hours and minutes, and race times as m:ss: see formatQuantity.
+  if (unit === HOURS_MINUTES) return { value, unit: 'h', decimals };
+  if (unit === RACE_TIME) return { value, unit: '', decimals: 0 };
   if (units === 'imperial') {
     if (unit === 'km') return { value: value / KM_PER_MILE, unit: 'mi', decimals };
     if (unit === 'kg') return { value: value / KG_PER_LB, unit: 'lb', decimals };
@@ -208,9 +218,52 @@ export function formatQuantity(
   withUnit = true,
 ): string {
   if (!usable(value)) return '–';
+  if (unit === HOURS_MINUTES) return formatHoursMinutes(value, prefs);
+  if (unit === RACE_TIME) return formatRaceTime(value);
   const q = toDisplayUnit(value, unit, decimals, prefs.units);
   const text = formatNumber(q.value, prefs, q.decimals);
   return withUnit && q.unit ? joinUnit(text, q.unit) : text;
+}
+
+/** Hours as "7 h 24 min", "45 min" or "7 h" (rounded to the minute). */
+export function formatHoursMinutes(
+  hours: number | null | undefined,
+  prefs: Pick<DisplayPrefs, 'locale'> = DEFAULT_DISPLAY,
+): string {
+  if (!usable(hours)) return '–';
+  const total = Math.round(Math.max(hours, 0) * 60);
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  if (h === 0) return `${formatInt(m, prefs)} min`;
+  return m === 0
+    ? `${formatInt(h, prefs)} h`
+    : `${formatInt(h, prefs)} h ${formatInt(m, prefs)} min`;
+}
+
+/** Seconds as a race time: "7:42", "22:45" or "1:05:30" (rounded to the second); "–" when missing. */
+export function formatRaceTime(seconds: number | null | undefined): string {
+  if (!usable(seconds) || seconds < 0) return '–';
+  const total = Math.round(seconds);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const sec = String(total % 60).padStart(2, '0');
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
+}
+
+/**
+ * The time to cover `meters` at the average pace of a workout of `workoutMeters` that took
+ * `workoutSeconds`. Honest about what it is: the workout's average pace scaled to the race
+ * distance, not a timed split. Null when the workout was shorter than the race (it doesn't qualify)
+ * or the numbers don't make sense. A little under (1%) still counts, for GPS drift.
+ */
+export function raceTimeSeconds(
+  workoutMeters: number,
+  workoutSeconds: number,
+  meters: number,
+): number | null {
+  if (!(workoutMeters > 0 && workoutSeconds > 0 && meters > 0)) return null;
+  if (workoutMeters < meters * 0.99) return null;
+  return (workoutSeconds * meters) / workoutMeters;
 }
 
 /** "97%" and "36.6°C" sit tight against the number; every other unit has a space ("62 bpm"). */
@@ -225,6 +278,8 @@ export function formatQuantityFlexible(
   prefs: Pick<DisplayPrefs, 'units' | 'locale'> = DEFAULT_DISPLAY,
 ): string {
   if (!usable(value)) return '–';
+  if (unit === HOURS_MINUTES) return formatHoursMinutes(value, prefs);
+  if (unit === RACE_TIME) return formatRaceTime(value);
   const q = toDisplayUnit(value, unit, maxDecimals, prefs.units);
   const text = formatFlexible(q.value, prefs, q.decimals);
   return q.unit ? joinUnit(text, q.unit) : text;

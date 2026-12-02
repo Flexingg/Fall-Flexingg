@@ -107,7 +107,10 @@ export function StandingsList({
                 <CountUp value={s.score} format={(v) => fmt(v, challenge)} />
               </div>
               {showToday && s.todayValue != null && (
-                <small className="muted num">+{fmt(s.todayValue, challenge, false)} today</small>
+                <small className="muted num">
+                  {challenge.aggregate === 'sum' ? '+' : ''}
+                  {fmt(s.todayValue, challenge, challenge.aggregate !== 'sum')} today
+                </small>
               )}
               {s.reachedGoalOn && <small style={{ color: 'var(--volt)' }}>Finished</small>}
             </div>

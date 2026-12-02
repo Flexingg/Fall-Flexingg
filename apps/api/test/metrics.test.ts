@@ -225,7 +225,7 @@ describe('strength', () => {
       scoring: 'best_day',
       inviteUserIds: [ids.cut],
     });
-    expect(ch.metricLabel).toBe('Squat max');
+    expect(ch.metricLabel).toBe('Heaviest Squat');
     await call('cut', 'POST', `/api/challenges/${ch.id}/respond`, { accept: true });
     await syncAll();
     const d = await call<ChallengeDetail>('bulk', 'GET', `/api/challenges/${ch.id}`);

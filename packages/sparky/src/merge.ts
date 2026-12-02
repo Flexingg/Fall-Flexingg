@@ -24,6 +24,9 @@ import {
   healthMetricOfCategory,
   HEALTH_METRICS,
   isHealthMetric,
+  paceSpec,
+  raceTimeSeconds,
+  sportOf,
   todayIn,
   type DisplayPrefs,
   type ChallengeEvent,
@@ -47,6 +50,7 @@ import type {
   SleepStageRow,
   WaterRow,
 } from './client.js';
+import { combineNights, nightStages, sleepEfficiency, type NightStages } from './sleepStages.js';
 import { WATER_UNSPLIT } from './waterSplit.js';
 
 export interface MergedValue {
@@ -78,6 +82,8 @@ export interface MergeInput {
   fasts?: FastRow[];
   /** Exercises (lower case) wanted for per-exercise strength metrics. */
   lifts?: string[];
+  /** Speed-race metric keys wanted (`pace:run:5000`), from the user's challenges. */
+  paces?: string[];
   /** The person's time zone, to put a fast on the day it ended. Defaults to UTC. */
   timezone?: string;
   /**
@@ -265,6 +271,8 @@ function toMerged(date: string, metric: string, all: Candidate[], d: Decision): 
 
 interface SleepPart {
   secs: number;
+  /** The entry's stage figures, when it has real stage data (see sleepStages.ts). */
+  night?: NightStages | null;
   /** Bedtime and wake time in ms, when the row has both. */
   start?: number;
   end?: number;
@@ -378,6 +386,7 @@ export function mergeDailyDetailed(input: MergeInput): MergeResult {
     const kcal = list.reduce((a, w) => a + w.kcal, 0);
     if (kcal > 0) t.add(d, 'active_calories', kcal, 'workouts', 2, true);
   }
+  addEfforts(t, input);
   // Workout distance comes from SparkyFitness' per-day exercise stats.
   for (const b of input.exerciseDays) {
     if (pos(b.distanceMeters)) t.add(b.startDate, 'distance', b.distanceMeters / 1000, 'workouts');
@@ -407,12 +416,20 @@ export function mergeDailyDetailed(input: MergeInput): MergeResult {
       (asleep && inBed ? Math.min(asleep, inBed) : asleep || inBed);
     if (!d || !secs) continue;
     const key = `${d}|${s.source ?? 'sleep'}`;
-    sleepRows.set(key, [...(sleepRows.get(key) ?? []), { secs, ...sleepSpan(s) }]);
+    sleepRows.set(key, [
+      ...(sleepRows.get(key) ?? []),
+      { secs, night: nightStages(s.stage_events, s), ...sleepSpan(s) },
+    ]);
   }
+  // Stage figures follow the source whose sleep counted for the night (looked up once it is chosen).
+  const nights = new Map<string, NightStages>();
   for (const [key, parts] of sleepRows) {
     const [d, src] = key.split('|') as [string, string];
-    const secs = withoutSleepCopies(parts).reduce((a, p) => a + p.secs, 0);
+    const kept = withoutSleepCopies(parts);
+    const secs = kept.reduce((a, p) => a + p.secs, 0);
     t.add(d, 'sleep', secs / 3600, src);
+    const night = combineNights(kept.map((p) => p.night).filter((n): n is NightStages => !!n));
+    if (night) nights.set(key, night);
   }
 
   addNutrition(t, input);
@@ -473,10 +490,85 @@ export function mergeDailyDetailed(input: MergeInput): MergeResult {
       detail: { rule: 'combined', candidates: [{ source: v.source, value: pct }] },
     });
   }
+  for (const v of [...values]) {
+    if (v.metric !== 'sleep') continue;
+    const night = nights.get(`${v.date}|${v.source}`);
+    if (night) values.push(...stageValues(v, night));
+  }
   values.sort((a, b) =>
     a.date === b.date ? a.metric.localeCompare(b.metric) : a.date.localeCompare(b.date),
   );
   return { values, sources: t.sourcesSeen(PRIORITY_METRICS) };
+}
+
+/** The night's stage metrics, stored under the same source as the sleep total that won. */
+function stageValues(sleep: MergedValue, n: NightStages): MergedValue[] {
+  const one = (metric: string, value: number): MergedValue => ({
+    date: sleep.date,
+    metric,
+    value: round(value),
+    source: sleep.source,
+    detail: { rule: 'combined', candidates: [{ source: sleep.source, value: round(value) }] },
+  });
+  return [
+    one('sleep_deep', n.deepSeconds / 3600),
+    one('sleep_light', n.lightSeconds / 3600),
+    one('sleep_rem', n.remSeconds / 3600),
+    one('sleep_awake', n.awakeSeconds / 60),
+    one('sleep_efficiency', sleepEfficiency(n)),
+    ...(n.latencyMinutes != null ? [one('sleep_latency', n.latencyMinutes)] : []),
+  ];
+}
+
+/** Slowest and fastest speeds that are plausible for an activity, in seconds per km. */
+const PACE_BOUNDS: Record<string, [number, number]> = {
+  run: [150, 1800],
+  walk: [240, 3600],
+  ride: [60, 1800],
+  any: [60, 3600],
+};
+
+/**
+ * Best efforts per day from workouts with a recorded distance: the longest run and ride, and the
+ * quickest time for each wanted race distance (the workout's average pace scaled to the distance,
+ * from workouts of that activity that went at least that far). Strength sessions never count.
+ */
+function addEfforts(t: DayTable, input: MergeInput) {
+  const specs = (input.paces ?? [])
+    .map((key) => ({ key, spec: paceSpec(key) }))
+    .filter((x): x is { key: string; spec: NonNullable<ReturnType<typeof paceSpec>> } => !!x.spec);
+  for (const [d, list] of cleanWorkouts(input.exerciseEntries)) {
+    const efforts = list
+      .filter((w) => !hasWorkingSets(w.entry))
+      .map((w) => ({
+        sport: sportOf(w.name, 'cardio'),
+        meters: (num(w.entry.distance) ?? 0) * 1000,
+        seconds: w.minutes * 60,
+      }))
+      .filter((e) => e.meters > 0);
+    for (const [metric, sport] of [
+      ['longest_run', 'run'],
+      ['longest_ride', 'ride'],
+    ] as const) {
+      const km = Math.max(
+        0,
+        ...efforts.filter((e) => e.sport === sport).map((e) => e.meters / 1000),
+      );
+      if (km > 0) t.add(d, metric, km, 'workouts', 0, true);
+    }
+    for (const { key, spec } of specs) {
+      const [fast, slow] = PACE_BOUNDS[spec.sport]!;
+      const times = efforts
+        .filter((e) => spec.sport === 'any' || e.sport === spec.sport)
+        .filter((e) => {
+          const pace = e.seconds / (e.meters / 1000);
+          return pace >= fast && pace <= slow;
+        })
+        .map((e) => raceTimeSeconds(e.meters, e.seconds, spec.meters))
+        .filter((x): x is number => x != null);
+      if (times.length) t.add(d, key, Math.min(...times), 'workouts', 0, true);
+    }
+  }
 }
 
 const ASLEEP_STAGES = new Set(['deep', 'light', 'rem', 'asleep', 'core']);

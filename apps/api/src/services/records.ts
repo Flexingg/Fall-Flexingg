@@ -13,6 +13,10 @@ import {
   DEFAULT_DISPLAY,
   formatQuantity,
   liftExercise,
+  metricDef,
+  formatRaceTime,
+  isPaceMetric,
+  type MetricKey,
   todayIn,
   type DisplayPrefs,
   type NotificationKind,
@@ -37,6 +41,9 @@ const DAY_RECORDS = [
   },
   { key: 'lift_volume_day', metric: 'lift_volume', label: 'lifting day', unit: 'kg', decimals: 0 },
 ] as const;
+
+/** Records where a smaller number is the better one (a faster race time). */
+export const isLowerBetter = (key: string): boolean => isPaceMetric(key);
 
 export const STEP_STREAK_TARGET = 10_000;
 /** A streak of one or two days isn't worth an alert. */
@@ -87,7 +94,9 @@ export function bestsFrom(rows: Row[], today: string): Map<string, Candidate> {
   const consider = (key: string, value: number, date: string) => {
     if (!(value > 0)) return;
     const cur = best.get(key);
-    if (!cur || value > cur.value) best.set(key, { key, value, date });
+    // Race times are the one record where lower is better.
+    if (!cur || (isLowerBetter(key) ? value < cur.value : value > cur.value))
+      best.set(key, { key, value, date });
   };
   const stepDays: string[] = [];
   for (const r of rows) {
@@ -95,7 +104,7 @@ export function bestsFrom(rows: Row[], today: string): Map<string, Candidate> {
       stepDays.push(r.date);
     const day = DAY_RECORDS.find((d) => d.metric === r.metric);
     if (day && r.date < today) consider(day.key, r.value, r.date);
-    if (liftExercise(r.metric)) consider(r.metric, r.value, r.date);
+    if (liftExercise(r.metric) || isPaceMetric(r.metric)) consider(r.metric, r.value, r.date);
   }
   // Longest run of consecutive 10k days.
   stepDays.sort();
@@ -162,6 +171,19 @@ export function describe(
       text: `New longest 10k-step streak: ${c.value} days (was ${previous})`,
     };
   }
+  if (isPaceMetric(c.key)) {
+    const label = metricDef(c.key as MetricKey).label.toLowerCase();
+    return {
+      key: c.key,
+      label,
+      order: 0,
+      value: c.value,
+      unit: 'time',
+      decimals: 0,
+      badge: formatRaceTime(c.value),
+      text: `New ${label}: ${formatRaceTime(c.value)} (was ${formatRaceTime(previous)})`,
+    };
+  }
   const lift = liftExercise(c.key);
   if (lift) {
     const name = titleCase(lift.exercise);
@@ -218,6 +240,7 @@ export async function refreshPersonalRecords(
           eq(dailyMetrics.metric, 'steps'),
           like(dailyMetrics.metric, 'lift_max:%'),
           like(dailyMetrics.metric, 'lift_e1rm:%'),
+          like(dailyMetrics.metric, 'pace:%'),
         ),
       ),
     );
@@ -233,7 +256,7 @@ export async function refreshPersonalRecords(
   let updated = 0;
   for (const c of bests.values()) {
     const old = known.get(c.key);
-    if (old && c.value <= old.value) continue;
+    if (old && (isLowerBetter(c.key) ? c.value >= old.value : c.value <= old.value)) continue;
     await ctx.db
       .insert(personalRecords)
       .values({ userId, key: c.key, value: c.value, date: c.date, updatedAt: ctx.now() })

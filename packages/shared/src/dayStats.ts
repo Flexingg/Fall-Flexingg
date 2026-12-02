@@ -232,6 +232,8 @@ const SECTION_METRICS: { key: string; label: string; metrics: string[] }[] = [
       'total_calories',
       'floors',
       'workouts',
+      'longest_run',
+      'longest_ride',
     ],
   },
   {
@@ -239,6 +241,12 @@ const SECTION_METRICS: { key: string; label: string; metrics: string[] }[] = [
     label: 'Sleep, heart and vitals',
     metrics: [
       'sleep',
+      'sleep_deep',
+      'sleep_light',
+      'sleep_rem',
+      'sleep_awake',
+      'sleep_latency',
+      'sleep_efficiency',
       'resting_hr',
       'hr_avg',
       'hr_min',
