@@ -18,6 +18,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(GauntletWidgetPlugin.class);
         registerPlugin(GauntletPushPlugin.class);
         registerPlugin(PredictiveBackPlugin.class);
+        registerPlugin(AppIconPlugin.class);
         super.onCreate(savedInstanceState);
         // Keep the WebView's renderer process at foreground priority while the app is visible, and
         // let Android reclaim it normally once the app is not (waivedWhenNotVisible = true). With the

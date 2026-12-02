@@ -79,6 +79,8 @@ public final class WidgetData {
     public final Ring[] rings;
     /** Null when there is no running featured challenge. */
     public final Challenge challenge;
+    /** The theme colours; the lime defaults when the app sent none. */
+    public final WidgetPalette palette;
 
     private WidgetData(
             long updatedAtMillis,
@@ -87,7 +89,8 @@ public final class WidgetData {
             Channel cal,
             Channel min,
             Ring[] rings,
-            Challenge challenge) {
+            Challenge challenge,
+            WidgetPalette palette) {
         this.updatedAtMillis = updatedAtMillis;
         this.date = date;
         this.steps = steps;
@@ -95,6 +98,7 @@ public final class WidgetData {
         this.activeMinutes = min;
         this.rings = rings;
         this.challenge = challenge;
+        this.palette = palette;
     }
 
     private static Channel channel(JSONObject root, String key) {
@@ -168,6 +172,7 @@ public final class WidgetData {
                 cal,
                 min,
                 parseRings(root, steps, cal, min),
-                challenge);
+                challenge,
+                WidgetPalette.from(root.optJSONObject("palette")));
     }
 }

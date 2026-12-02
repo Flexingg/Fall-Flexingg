@@ -2925,3 +2925,35 @@ test.describe('when the network drops', () => {
     await expect(page.getByText('Weekend 100K').first()).toBeVisible();
   });
 });
+
+// ---------- Theme colour: browser tab icon ----------
+
+test('theme colour: the tab icon follows the theme and goes back to the original on reset', async ({
+  page,
+}) => {
+  await demoSignIn(page);
+  await page.goto('/me');
+  const href = () =>
+    page.evaluate(() => document.querySelector('link[rel="icon"]')?.getAttribute('href') ?? '');
+  expect(await href()).toBe('/icons/favicon.svg');
+
+  await page.getByTestId('theme-preset-blue').click();
+  const blue = await page.evaluate(() =>
+    document.documentElement.style.getPropertyValue('--volt').trim(),
+  );
+  const tab = await href();
+  expect(tab.startsWith('data:image/svg+xml,')).toBe(true);
+  expect(decodeURIComponent(tab)).toContain(`fill="${blue}"`);
+  // The status bar stays the dark app background whatever the accent.
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#0c0c0d');
+
+  // It survives a reload (the choice is remembered on this device).
+  await page.reload();
+  await expect(page.getByTestId('theme-settings')).toBeVisible();
+  expect(decodeURIComponent(await href())).toContain(`fill="${blue}"`);
+
+  await page.getByRole('button', { name: 'Reset to default' }).click();
+  expect(await href()).toBe('/icons/favicon.svg');
+  // The Android-only icon switch is not offered in a browser.
+  await expect(page.getByTestId('app-icon-setting')).toHaveCount(0);
+});
