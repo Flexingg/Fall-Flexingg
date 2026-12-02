@@ -2783,6 +2783,8 @@ test('Today is calm: review cards can be dismissed for good, pinned, and brought
   // Leave the demo account as we found it.
   await page.getByRole('button', { name: 'Unpin this card' }).click();
   await expect(page.getByRole('button', { name: 'Unpin this card' })).toHaveCount(0);
+});
+
 // ---------- Theme colour ----------
 
 /** Elements anywhere on the page still painted in (nearly) the original neon lime. */
