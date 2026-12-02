@@ -2869,6 +2869,8 @@ test('theme colour: pick a preset, every accent follows, and it persists after a
   expect((await rootVar(page, '--volt')).toLowerCase()).not.toBe(blue);
   await page.reload();
   expect(await page.evaluate(() => localStorage.getItem('gauntlet.theme'))).toBeNull();
+});
+
 // Flaky-network tests: requests are failed from the page's side, which the service worker would bypass.
 test.describe('when the network drops', () => {
   test.use({ serviceWorkers: 'block' });
