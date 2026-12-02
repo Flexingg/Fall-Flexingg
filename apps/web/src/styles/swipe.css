@@ -1,0 +1,96 @@
+/* Swiping a Today card away: the card slides over a cue ("Dismiss", "Dismiss all", "Pinned"), then
+   slides out and the gap closes. Only transform moves while dragging. */
+
+.tc-slide {
+  position: relative;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  will-change: auto;
+}
+.tc-slide a,
+.tc-slide img {
+  -webkit-user-drag: none;
+}
+.tc[data-swiping] {
+  /* The card slides inside its own frame: sliding past the screen edge would widen the page. */
+  overflow: hidden;
+}
+.tc[data-swiping] .tc-slide {
+  will-change: transform;
+}
+
+.tc-cue {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 22px;
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--danger) 26%, var(--card));
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 800;
+  opacity: 0;
+  pointer-events: none;
+}
+.tc[data-swiping] .tc-cue,
+.tc[data-exit] .tc-cue {
+  opacity: 1;
+}
+/* The card moves right: the cue is revealed on the left. */
+.tc[data-dir='1'] .tc-cue,
+.tc[data-exit-dir='1'] .tc-cue {
+  justify-content: flex-start;
+}
+.tc-cue span {
+  display: none;
+  align-items: center;
+  gap: 8px;
+}
+.tc[data-zone='one'] .tc-cue-one,
+.tc[data-zone='all'] .tc-cue-all,
+.tc[data-zone='pinned'] .tc-cue-pinned,
+.tc[data-exit='one'] .tc-cue-one,
+.tc[data-exit='all'] .tc-cue-all {
+  display: inline-flex;
+}
+/* "Dismiss all" is the big, final cue: stronger colour. */
+.tc[data-zone='all'] .tc-cue,
+.tc[data-exit='all'] .tc-cue {
+  background: var(--danger);
+  color: #0c0c0d;
+}
+.tc[data-zone='pinned'] .tc-cue {
+  background: var(--card-2);
+  color: var(--volt);
+}
+
+/* Leaving. */
+.tc[data-phase] {
+  overflow: hidden;
+  pointer-events: none;
+}
+.tc[data-phase] .tc-slide {
+  transition: transform 180ms cubic-bezier(0.5, 0, 0.9, 0.6);
+  transform: translate3d(calc(var(--exit-dir, 1) * 115%), 0, 0);
+}
+.tc[data-exit-dir='-1'] {
+  --exit-dir: -1;
+}
+.tc[data-exit-dir='1'] {
+  --exit-dir: 1;
+}
+.tc[data-phase='collapse'] {
+  transition:
+    height 200ms ease,
+    margin-top 200ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tc[data-phase] .tc-slide,
+  .tc[data-phase='collapse'] {
+    transition: none;
+  }
+}
