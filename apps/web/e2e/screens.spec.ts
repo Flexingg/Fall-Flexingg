@@ -359,7 +359,7 @@ test('new metrics: bulk vs cut leaderboard, weight target, one-lift challenge, f
   await snap(page, '19-one-lift');
   await page.getByRole('button', { name: 'Start challenge' }).click();
   await expect(page.getByRole('heading', { name: 'Squat Max' })).toBeVisible();
-  await expect(page.getByText('Squat max · Best single day')).toBeVisible();
+  await expect(page.getByText('Heaviest Squat · Best single day')).toBeVisible();
 });
 
 test('picks custom dates in the past, then edits visibility but not dates', async ({ page }) => {
@@ -2924,4 +2924,206 @@ test.describe('when the network drops', () => {
     await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
     await expect(page.getByText('Weekend 100K').first()).toBeVisible();
   });
+});
+
+// ---------- Theme colour: browser tab icon ----------
+
+test('theme colour: the tab icon follows the theme and goes back to the original on reset', async ({
+  page,
+}) => {
+  await demoSignIn(page);
+  await page.goto('/me');
+  const href = () =>
+    page.evaluate(() => document.querySelector('link[rel="icon"]')?.getAttribute('href') ?? '');
+  expect(await href()).toBe('/icons/favicon.svg');
+
+  await page.getByTestId('theme-preset-blue').click();
+  const blue = await page.evaluate(() =>
+    document.documentElement.style.getPropertyValue('--volt').trim(),
+  );
+  const tab = await href();
+  expect(tab.startsWith('data:image/svg+xml,')).toBe(true);
+  expect(decodeURIComponent(tab)).toContain(`fill="${blue}"`);
+  // The status bar stays the dark app background whatever the accent.
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#0c0c0d');
+
+  // It survives a reload (the choice is remembered on this device).
+  await page.reload();
+  await expect(page.getByTestId('theme-settings')).toBeVisible();
+  expect(decodeURIComponent(await href())).toContain(`fill="${blue}"`);
+
+  await page.getByRole('button', { name: 'Reset to default' }).click();
+  expect(await href()).toBe('/icons/favicon.svg');
+  // The Android-only icon switch is not offered in a browser.
+  await expect(page.getByTestId('app-icon-setting')).toHaveCount(0);
+});
+// ---------- Swipe Today cards away ----------
+
+test('Today cards swipe away: one card, every card on a far swipe, pinned ones stay, with Undo', async ({
+  page,
+}) => {
+  await demoSignIn(page);
+  // Early January: last year's review and December's are on offer. Reviews are faked so the demo
+  // has two to dismiss, and a third (November) to pin.
+  const year = new Date().getUTCFullYear();
+  const [dec, nov, yr] = [`${year}-12`, `${year}-11`, String(year)];
+  await page.route('**/api/me/reviews', (route) =>
+    route.fulfill({ json: { months: [dec, nov], years: [yr] } }),
+  );
+  const ids = [`review:month:${dec}`, `review:year:${yr}`];
+  const pinnedId = `review:month:${nov}`;
+  const card = (id: string) => page.locator(`[data-card="${id}"]`);
+  try {
+    // Early December: November's review is on offer, so pin that one...
+    await page.clock.setFixedTime(new Date(Date.UTC(year, 11, 3, 12)));
+    await page.goto('/');
+    await card(pinnedId).click({ button: 'right' });
+    await page.getByRole('button', { name: 'Keep on Today' }).click();
+    await expect(card(pinnedId).getByRole('button', { name: 'Unpin this card' })).toBeVisible();
+    // ...then jump to early January: December's and the year's reviews, plus the pinned one.
+    await page.clock.setFixedTime(new Date(Date.UTC(year + 1, 0, 3, 12)));
+    await page.reload();
+    await expect(page.getByTestId('today-card')).toHaveCount(3);
+
+    /** Drag a card sideways with the mouse; `hold` leaves the button down. */
+    async function swipe(id: string, dx: number, hold = false) {
+      const box = (await card(id).boundingBox())!;
+      // Start near the far side so a long swipe stays on screen (clear of the x button).
+      const x = dx < 0 ? box.x + box.width - 56 : box.x + 24;
+      const y = box.y + box.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + dx, y, { steps: 14 });
+      if (!hold) await page.mouse.up();
+    }
+    const toast = page.locator('.toast');
+
+    // Pinned: pulled a little, says so, and springs back. Never dismissed.
+    await swipe(pinnedId, -200, true);
+    await expect(card(pinnedId).locator('.tc-cue-pinned')).toBeVisible();
+    await page.mouse.up();
+    await expect(card(pinnedId)).toBeVisible();
+    await expect(card(pinnedId).getByTestId('card-slide')).toHaveCSS('transform', 'none');
+    await expect(toast).toHaveCount(0);
+
+    // A short swipe springs back, and the tap that ends it doesn't open the review.
+    await swipe(ids[0]!, -20);
+    await expect(card(ids[0]!)).toBeVisible();
+    await expect(card(ids[0]!).getByTestId('card-slide')).toHaveCSS('transform', 'none');
+    expect(new URL(page.url()).pathname).toBe('/');
+
+    // A long enough swipe dismisses just that card; Undo brings it back.
+    await swipe(ids[0]!, 190);
+    await expect(card(ids[0]!)).toHaveCount(0);
+    await expect(card(ids[1]!)).toBeVisible();
+    await expect(toast).toContainText('Card dismissed');
+    await toast.getByRole('button', { name: 'Undo' }).click();
+    await expect(card(ids[0]!)).toBeVisible();
+
+    // Dismissed for good: still gone after a reload.
+    await swipe(ids[0]!, -190);
+    await expect(card(ids[0]!)).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
+    await expect(page.getByTestId('restore-cards')).toBeVisible();
+    await expect(card(ids[0]!)).toHaveCount(0);
+    await expect(card(ids[1]!)).toBeVisible();
+    await page.getByTestId('restore-cards').click();
+    await expect(card(ids[0]!)).toBeVisible();
+
+    // A really far swipe: the cue says "Dismiss all", and every card that isn't pinned goes.
+    await swipe(ids[1]!, -340, true);
+    await expect(card(ids[1]!).locator('.tc-cue-all')).toBeVisible();
+    await snap(page, '5y-swipe-dismiss-all');
+    await page.mouse.up();
+    await expect(card(ids[0]!)).toHaveCount(0);
+    await expect(card(ids[1]!)).toHaveCount(0);
+    await expect(card(pinnedId)).toBeVisible();
+    await expect(toast).toContainText('2 cards dismissed');
+    await toast.getByRole('button', { name: 'Undo' }).click();
+    await expect(page.getByTestId('today-card')).toHaveCount(3);
+
+    // And it sticks.
+    await swipe(ids[0]!, 340);
+    await expect(page.getByTestId('today-card')).toHaveCount(1);
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
+    await expect(page.getByTestId('today-card')).toHaveCount(1);
+    await expect(card(pinnedId)).toBeVisible();
+    await expect(page.getByTestId('restore-cards')).toContainText('2 dismissed');
+  } finally {
+    // Leave the demo account as we found it: nothing dismissed, nothing pinned.
+    await page.clock.setFixedTime(new Date(Date.UTC(year + 1, 0, 3, 12)));
+    await page.goto('/');
+    if (await page.getByTestId('restore-cards').isVisible()) {
+      await page.getByTestId('restore-cards').click();
+    }
+    const unpin = card(pinnedId).getByRole('button', { name: 'Unpin this card' });
+    if (await unpin.isVisible()) await unpin.click();
+    await expect(page.getByTestId('restore-cards')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Unpin this card' })).toHaveCount(0);
+  }
+});
+
+test('starts a deep-sleep challenge with an explicit sharing note, and shows a fastest-mile leaderboard', async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.goto('/c/new');
+  await expect(page.getByRole('heading', { name: 'New challenge' })).toBeVisible();
+
+  // Sleep has its own group, with plain descriptions of how each stat is won.
+  const sleep = page.getByRole('group', { name: 'Sleep', exact: true });
+  await sleep.getByRole('button', { name: 'Deep sleep' }).click();
+  await expect(page.getByText('Hours a night, most wins').first()).toBeVisible();
+  await expect(
+    page.getByText("Everyone in this challenge will see each other's deep sleep"),
+  ).toBeVisible();
+  // The way of winning is worded for nights, not days.
+  const how = page.getByLabel('How to win');
+  await expect(how.locator('option')).toHaveText([
+    'Average per night',
+    'Best single night',
+    'Longest streak of nights',
+  ]);
+  await sleep.getByRole('button', { name: 'Time to fall asleep' }).click();
+  await expect(page.getByText('Minutes to nod off, fewest wins').first()).toBeVisible();
+  await sleep.getByRole('button', { name: 'Deep sleep' }).click();
+  await page.getByRole('note').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await snap(page, '5y-new-challenge-sleep-metrics');
+
+  // It cannot start until the sharing is confirmed.
+  const start = page.getByRole('button', { name: 'Start challenge' });
+  await expect(start).toBeDisabled();
+  await page.getByLabel('I understand and want to share this').check();
+  await page.getByLabel('Challenge name').fill('Deep sleepers');
+  await page.getByLabel('Invite Maya Rodriguez').click();
+  await start.click();
+  await expect(page.getByRole('heading', { name: 'Deep sleepers' })).toBeVisible();
+  await expect(
+    page.getByText("Everyone in this challenge will see each other's deep sleep"),
+  ).toBeVisible();
+
+  // A speed race, set up in the picker, shows the race distance and the honest wording.
+  await page.goto('/c/new');
+  await page
+    .getByRole('group', { name: 'Activity' })
+    .getByRole('button', { name: 'Speed race' })
+    .click();
+  await page.getByLabel('Race distance').selectOption({ label: '10K' });
+  await expect(page.getByText(/average pace of a run of at least that distance/)).toBeVisible();
+  await expect(page.getByLabel('How to win').locator('option')).toHaveText([
+    'Best single effort',
+    'Average across your efforts',
+  ]);
+
+  // A fastest-mile challenge: the quickest time ranks first.
+  await page.goto('/challenges');
+  await page.getByText('Fastest Mile').first().click();
+  await expect(page.getByRole('heading', { name: 'Fastest Mile' })).toBeVisible();
+  await expect(page.getByText(/Fastest mile/).first()).toBeVisible();
+  await expect(page.getByText(/\d+:\d{2}/).first()).toBeVisible();
+  const rows = page.locator('.list .item');
+  await expect(rows.first()).toContainText('Maya');
+  await snap(page, '5y-fastest-mile');
 });

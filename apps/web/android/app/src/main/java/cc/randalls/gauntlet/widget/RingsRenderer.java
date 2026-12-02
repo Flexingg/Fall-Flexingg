@@ -2,26 +2,20 @@ package cc.randalls.gauntlet.widget;
 
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.RectF;
 
-/** Draws the three Today rings (same geometry and colours as src/components/Rings.tsx). */
+/** Draws the three Today rings (same geometry as src/components/Rings.tsx), in the theme colours. */
 final class RingsRenderer {
-    static final int VOLT = Color.parseColor("#c6ff00");
-    static final int LIGHT = Color.parseColor("#f2f2f0");
-    static final int MUTED = Color.parseColor("#8b8b86");
-    private static final int TRACK = Color.parseColor("#26262a");
-
     private RingsRenderer() {}
 
     /** fractions: steps, active calories, active minutes (0..1). */
-    static Bitmap draw(int sizePx, float[] fractions) {
+    static Bitmap draw(int sizePx, float[] fractions, WidgetPalette palette) {
         Bitmap bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bmp);
         float scale = sizePx / 110f;
         float[] radii = {48f, 34f, 20f};
-        int[] colors = {VOLT, LIGHT, MUTED};
+        int[] colors = {palette.ring1, palette.ring2, palette.ring3};
 
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         paint.setStyle(Paint.Style.STROKE);
@@ -32,7 +26,7 @@ final class RingsRenderer {
         for (int i = 0; i < radii.length; i++) {
             float r = radii[i] * scale;
             RectF oval = new RectF(c - r, c - r, c + r, c + r);
-            paint.setColor(TRACK);
+            paint.setColor(palette.wash);
             canvas.drawArc(oval, 0f, 360f, false, paint);
             float p = i < fractions.length ? Math.max(0f, Math.min(1f, fractions[i])) : 0f;
             if (p > 0f) {

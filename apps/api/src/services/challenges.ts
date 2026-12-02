@@ -12,6 +12,7 @@ import {
   type ParticipantParams,
   maxDate,
   metricDef,
+  metricTitle,
   minDate,
   todayIn,
   type ChallengeDetail,
@@ -353,8 +354,15 @@ export function buildSummary({
     metric: ch.metric as MetricKey,
     metricLabel: solo
       ? `${def.label} ${{ target: 'total', average: 'per day', streak: 'streak', improve: 'vs before' }[solo.kind]}`
-      : def.label,
-    unit: solo?.valueKind === 'pct' ? '%' : solo?.valueKind === 'days' ? 'days' : def.unit,
+      : metricTitle(def, ch.scoring),
+    unit:
+      solo?.valueKind === 'pct'
+        ? '%'
+        : solo?.valueKind === 'days'
+          ? 'days'
+          : def.unit === 'h'
+            ? 'hm' // hours and minutes read better on a leaderboard than 7.4 h
+            : def.unit,
     decimals: solo?.valueKind === 'pct' ? 1 : solo?.valueKind === 'days' ? 0 : def.decimals,
     scoring: ch.scoring,
     goal: ch.goal,

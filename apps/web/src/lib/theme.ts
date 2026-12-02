@@ -10,7 +10,9 @@ import {
   buildPalette,
   BG_HEX,
   DEFAULT_THEME,
+  faviconDataUrl,
   parseTheme,
+  sameTheme,
   type Palette,
   type ThemePref,
   type UserSettings,
@@ -37,6 +39,14 @@ export function applyPalette(p: Palette, root: HTMLElement = document.documentEl
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', BG_HEX);
 }
 
+/** The browser tab icon follows the accent (a data-URL SVG); the original file when it is the default. */
+function applyFavicon(p: Palette, isDefault: boolean) {
+  const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+  if (!link) return;
+  if (!link.dataset.original) link.dataset.original = link.getAttribute('href') ?? '';
+  link.setAttribute('href', isDefault ? link.dataset.original : faviconDataUrl(p.accent, p.ink));
+}
+
 let current: ThemePref = readLocal() ?? DEFAULT_THEME;
 const listeners = new Set<() => void>();
 
@@ -45,6 +55,7 @@ function set(next: ThemePref, persistVars = true) {
   current = next;
   const palette = buildPalette(next);
   applyPalette(palette);
+  applyFavicon(palette, sameTheme(next, DEFAULT_THEME));
   if (persistVars) {
     try {
       localStorage.setItem(VARS_KEY, JSON.stringify(palette.vars));

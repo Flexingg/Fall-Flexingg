@@ -4,6 +4,7 @@ import { useAuth } from '../lib/auth';
 import { useDisplay } from '../lib/display';
 import { isNative } from '../lib/platform';
 import { useToday } from '../lib/queries';
+import { useTheme } from '../lib/theme';
 import { publishWidget } from '../lib/widget';
 
 /**
@@ -16,9 +17,11 @@ export function WidgetBridge() {
   const today = useToday(enabled);
   const data = today.data;
   const display = useDisplay();
+  // A new theme colour re-publishes (the widget's palette travels with the snapshot).
+  const theme = useTheme();
   useEffect(() => {
     if (!enabled || !data) return;
     publishWidget(buildWidgetSnapshot(data, new Date(), display)).catch(() => undefined);
-  }, [enabled, data, display]);
+  }, [enabled, data, display, theme]);
   return null;
 }

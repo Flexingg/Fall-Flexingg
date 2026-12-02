@@ -6,6 +6,7 @@ import {
   eventsQuerySchema,
   featureChallengeSchema,
   joinChallengeSchema,
+  needsHealthConsent,
   needsWeightGoal,
   type ParticipantParams,
   daysBetween,
@@ -114,6 +115,12 @@ export function challengeRoutes(app: FastifyInstance, ctx: AppContext) {
       lowerIsBetter = def.lowerIsBetter;
       if (!def.scoring.includes(body.scoring))
         throw badRequest(`${def.label} can't be won that way. Pick another way to win.`);
+      // Health values are shown to everyone in the challenge, so the creator has to say so.
+      if (!body.solo && needsHealthConsent(metric) && !body.shareHealth)
+        throw badRequest(
+          `Everyone in this challenge would see each other's ${def.label.toLowerCase()}. Confirm that to go ahead.`,
+          'health_consent',
+        );
     }
     let scoring = body.scoring;
     let goal = body.goal ?? null;
@@ -144,7 +151,7 @@ export function challengeRoutes(app: FastifyInstance, ctx: AppContext) {
       )
         throw badRequest('The streak is longer than the challenge.');
       scoring = soloScoring(kind, {
-        heaviest: !!liftExercise(metric) && liftExercise(metric)!.prefix === 'lift_max:',
+        heaviest: !!liftExercise(metric) && liftExercise(metric)!.prefix !== 'lift_e1rm:',
       });
       if (kind === 'improve') goal = null;
       // Weight challenges against yourself aim at 100% of your own target.

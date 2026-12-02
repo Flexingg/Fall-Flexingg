@@ -1,4 +1,8 @@
 import {
+  formatRaceTime,
+  healthShareNote,
+  isMetricKey,
+  metricDef,
   needsWeightGoal,
   scoringLabel,
   toDisplayUnit,
@@ -45,6 +49,7 @@ export function ChallengeDetailPage() {
   const [error, setError] = useState<unknown>(null);
   const c = q.data;
   const solo = !!c?.soloConfig;
+  const shareNote = c && !c.solo && isMetricKey(c.metric) ? healthShareNote(c.metric) : null;
   const needsTarget = !!c && needsWeightGoal(c.metric) && !c.myParams?.weightGoal;
   const params = needsTarget && weightGoal ? { weightGoal } : undefined;
   // Team challenges: you pick a team to join; an invite may already suggest one.
@@ -116,7 +121,13 @@ export function ChallengeDetailPage() {
       {c && (
         <>
           <p className="muted" style={{ marginTop: -8, marginBottom: 14, fontSize: 14 }}>
-            {c.metricLabel} · {solo ? 'Solo' : scoringLabel(c.scoring, c.aggregate)}
+            {c.metricLabel} ·{' '}
+            {solo
+              ? 'Solo'
+              : // Metrics with their own wording ("Average deep sleep") already say how it is won.
+                isMetricKey(c.metric) && metricDef(c.metric).modes?.[c.scoring]
+                ? 'Everyone ranked'
+                : scoringLabel(c.scoring, c.aggregate)}
             {c.goal ? ` · ${fmt(c.goal, c)}${c.scoring === 'streak' ? '/day' : ''}` : ''} ·{' '}
             {dateRange(c.startDate, c.endDate)} · {daysLeftText(c)}
             {c.series ? ` · Round ${c.series.round}` : ''}
@@ -129,6 +140,11 @@ export function ChallengeDetailPage() {
             {c.featured ? ' · Featured' : ''}
           </p>
 
+          {shareNote && c.myState === 'joined' && (
+            <p className="muted" style={{ fontSize: 12, marginTop: -6, marginBottom: 12 }}>
+              {shareNote}
+            </p>
+          )}
           {c.stake && !c.stakeInfo && <StakeChip stake={c.stake} />}
           <SeriesRecord c={c} />
 
@@ -143,6 +159,7 @@ export function ChallengeDetailPage() {
             c.status !== 'completed' && (
               <div className="card stack" style={{ marginBottom: 14 }}>
                 <b>Open to everyone</b>
+                {shareNote && <div className="notice">{shareNote}</div>}
                 {c.showEvents && <ShowEventsNotice />}
                 {today.data && !today.data.hasSources && <NoSourcesNote />}
                 {c.teams && (
@@ -170,6 +187,7 @@ export function ChallengeDetailPage() {
           {c.myState === 'invited' && (
             <div className="card stack" style={{ marginBottom: 14 }}>
               <b>You're invited</b>
+              {shareNote && <div className="notice">{shareNote}</div>}
               {c.showEvents && <ShowEventsNotice />}
               {c.teams && (
                 <TeamPicker teams={c.teams} value={teamChoice} onChange={setPickedTeam} />
@@ -252,6 +270,11 @@ export function ChallengeDetailPage() {
                 <ProgressChart
                   data={progress.data}
                   format={(v) => fmtSolo(v, progress.data!.valueKind, c)}
+                  axis={
+                    c.unit === 'time' && progress.data.valueKind === 'metric'
+                      ? formatRaceTime
+                      : undefined
+                  }
                   scale={
                     progress.data.valueKind === 'metric'
                       ? toDisplayUnit(1, c.unit, 0, getDisplay().units).value

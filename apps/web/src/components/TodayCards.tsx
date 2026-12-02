@@ -14,7 +14,7 @@ import {
   visibleHomeCards,
 } from '@gauntlet/shared';
 import type { HomeCardsOp } from '@gauntlet/shared';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router';
 import { useAuth } from '../lib/auth';
@@ -22,6 +22,10 @@ import { useBadgeCatalog } from '../lib/badgeQueries';
 import { endsText, isLimitedRunning, progressPct } from '../lib/badges';
 import { useHomeCards } from '../lib/homeCardsQueries';
 import { useReviewList } from '../lib/reviewQueries';
+import { prefersReducedMotion } from '../lib/motion';
+import { toast } from '../lib/toast';
+import { UNDO_MS } from '../lib/undo';
+import { useCardSwipe } from '../lib/useCardSwipe';
 import { useLongPress } from '../lib/useLongPress';
 import { useSheetDrag } from '../lib/useSheetDrag';
 import { BadgeIcon, medalOf } from './BadgeIcon';
@@ -30,9 +34,21 @@ import { Icon } from './Icon';
 import { SheetHandle } from './SheetHandle';
 import '../styles/badges.css';
 import '../styles/home.css';
+import '../styles/swipe.css';
 
 /** At most this many unpinned limited-time cards at once, soonest ending first. */
 const MAX_LIMITED = 2;
+/** The swiped card(s) slide off, then the gap closes. */
+const OUT_MS = 180;
+const COLLAPSE_MS = 200;
+
+/** Cards leaving after a swipe: which, which way, and whether it is the slide or the gap closing. */
+interface Exit {
+  ids: string[];
+  dir: 1 | -1;
+  all: boolean;
+  phase: 'out' | 'collapse';
+}
 
 export function TodayCards() {
   const { user } = useAuth();
@@ -40,6 +56,17 @@ export function TodayCards() {
   const catalog = useBadgeCatalog(user?.id ?? '', !!user);
   const { state, change } = useHomeCards(!!user);
   const [open, setOpen] = useState<string | null>(null);
+  const [exit, setExit] = useState<Exit | null>(null);
+  const finishExit = useRef<(() => void) | null>(null);
+  const exitTimers = useRef<number[]>([]);
+  // Leaving the screen mid-exit still saves the dismissal.
+  useEffect(() => {
+    const timers = exitTimers.current;
+    return () => {
+      timers.forEach(clearTimeout);
+      finishExit.current?.();
+    };
+  }, []);
   if (!user || !state) return null;
 
   const today = todayIn(user.timezone);
@@ -67,6 +94,32 @@ export function TodayCards() {
     return ++limitedShown <= MAX_LIMITED;
   });
   const hidden = hiddenHomeCards(offered, state);
+
+  /** A swipe was let go far enough: slide the card (or every unpinned card) out, then dismiss. */
+  const swipeAway = (id: string, end: 'dismiss' | 'all', dir: 1 | -1) => {
+    if (finishExit.current) return;
+    const ids = end === 'all' ? cards.filter((c) => !c.pinned).map((c) => c.id) : [id];
+    const done = () => {
+      finishExit.current = null;
+      setExit(null);
+      change({ dismiss: ids });
+      toast(ids.length === 1 ? 'Card dismissed' : `${ids.length} cards dismissed`, {
+        duration: UNDO_MS,
+        action: { label: 'Undo', onClick: () => change({ restore: ids }) },
+      });
+    };
+    if (prefersReducedMotion()) return done();
+    finishExit.current = done;
+    setExit({ ids, dir, all: end === 'all', phase: 'out' });
+    exitTimers.current.push(
+      window.setTimeout(() => setExit((x) => x && { ...x, phase: 'collapse' }), OUT_MS),
+      window.setTimeout(() => {
+        exitTimers.current = [];
+        finishExit.current?.();
+      }, OUT_MS + COLLAPSE_MS),
+    );
+  };
+  const unpinnedCount = cards.filter((c) => !c.pinned).length;
 
   const reviewCard = (id: string) => {
     const [, kind, period] = id.split(':') as [string, 'month' | 'year', string];
@@ -123,7 +176,15 @@ export function TodayCards() {
         const inner = c.id.startsWith('review:') ? reviewCard(c.id) : badgeCard(c.id);
         return (
           inner && (
-            <CardChrome key={c.id} id={c.id} pinned={c.pinned} change={change}>
+            <CardChrome
+              key={c.id}
+              id={c.id}
+              pinned={c.pinned}
+              change={change}
+              canAll={unpinnedCount > 1}
+              exit={exit?.ids.includes(c.id) ? exit : null}
+              onSwipe={(end, dir) => swipeAway(c.id, end, dir)}
+            >
               {inner}
             </CardChrome>
           )
@@ -152,47 +213,89 @@ export function TodayCards() {
   );
 }
 
-/** One card's frame: the quiet x (or pin, when pinned) and the long-press menu. */
+/**
+ * One card's frame: the quiet x (or pin, when pinned), the long-press menu and the swipe. The
+ * card itself (`tc-slide`) moves; the cue ("Dismiss", "Dismiss all", "Pinned") waits behind it.
+ */
 function CardChrome({
   id,
   pinned,
   change,
+  canAll,
+  exit,
+  onSwipe,
   children,
 }: {
   id: string;
   pinned: boolean;
   change: (op: HomeCardsOp) => void;
+  canAll: boolean;
+  exit: Exit | null;
+  onSwipe: (end: 'dismiss' | 'all', dir: 1 | -1) => void;
   children: React.ReactNode;
 }) {
   const [menu, setMenu] = useState(false);
   const press = useLongPress(() => setMenu(true));
+  const swipe = useCardSwipe({ pinned, canAll, onRelease: onSwipe });
+  const box = useRef<HTMLDivElement | null>(null);
+  // Close the gap: pin the height down in pixels first so it can animate to nothing.
+  const closing = exit?.phase === 'collapse';
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!closing || !el) return;
+    el.style.height = `${el.offsetHeight}px`;
+    el.style.marginTop = getComputedStyle(el).marginTop;
+    void el.offsetHeight;
+    el.style.height = '0px';
+    el.style.marginTop = '0px';
+  }, [closing]);
   return (
     <div
+      ref={(el) => {
+        box.current = el;
+        swipe.frameRef.current = el;
+      }}
       className={`tc${pinned ? ' pinned' : ''}`}
       data-testid="today-card"
       data-card={id}
+      data-exit={exit ? (exit.all ? 'all' : 'one') : undefined}
+      data-exit-dir={exit?.dir}
+      data-phase={exit?.phase}
       {...press}
     >
-      {children}
-      {pinned ? (
-        <button
-          className="tc-x on"
-          aria-label="Unpin this card"
-          data-testid="unpin-card"
-          onClick={() => change({ unpin: [id] })}
-        >
-          <Icon name="pin" size={14} />
-        </button>
-      ) : (
-        <button
-          className="tc-x"
-          aria-label="Dismiss this card"
-          data-testid="dismiss-card"
-          onClick={() => change({ dismiss: [id] })}
-        >
-          <Icon name="close" size={14} />
-        </button>
-      )}
+      <div className="tc-cue" aria-hidden>
+        <span className="tc-cue-one">
+          <Icon name="close" size={16} /> Dismiss
+        </span>
+        <span className="tc-cue-all">
+          <Icon name="close" size={16} /> Dismiss all
+        </span>
+        <span className="tc-cue-pinned">
+          <Icon name="pin" size={16} /> Pinned
+        </span>
+      </div>
+      <div ref={swipe.slideRef} className="tc-slide" data-testid="card-slide" {...swipe.bind}>
+        {children}
+        {pinned ? (
+          <button
+            className="tc-x on"
+            aria-label="Unpin this card"
+            data-testid="unpin-card"
+            onClick={() => change({ unpin: [id] })}
+          >
+            <Icon name="pin" size={14} />
+          </button>
+        ) : (
+          <button
+            className="tc-x"
+            aria-label="Dismiss this card"
+            data-testid="dismiss-card"
+            onClick={() => change({ dismiss: [id] })}
+          >
+            <Icon name="close" size={14} />
+          </button>
+        )}
+      </div>
       {menu && <CardMenu pinned={pinned} id={id} change={change} onClose={() => setMenu(false)} />}
     </div>
   );

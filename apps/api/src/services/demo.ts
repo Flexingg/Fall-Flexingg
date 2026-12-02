@@ -74,6 +74,13 @@ function dayRows(userId: string, p: Persona, date: string, partial: boolean) {
     resting_hr: Math.round(52 + r() * 10),
     sleep: Math.round((6.2 + r() * 2.2) * 10) / 10,
   };
+  // Sleep stages and a 5K time (on days they ran), so the sleep and speed-race challenges have data.
+  const sleepHours = vals.sleep as number;
+  vals.sleep_deep = Math.round(sleepHours * (0.14 + r() * 0.1) * 100) / 100;
+  vals.sleep_rem = Math.round(sleepHours * (0.18 + r() * 0.08) * 100) / 100;
+  vals.sleep_latency = Math.round(8 + r() * 22);
+  if (trained)
+    vals[`pace:run:5000` as MetricKey] = Math.round(1380 + (1 - p.trains) * 500 + r() * 240);
   if (lifted) {
     const sets = 12 + Math.floor(r() * 10);
     vals.lift_sets = sets;
@@ -81,6 +88,9 @@ function dayRows(userId: string, p: Persona, date: string, partial: boolean) {
   }
   if (partial) {
     delete vals.sleep;
+    delete vals.sleep_deep;
+    delete vals.sleep_rem;
+    delete vals.sleep_latency;
     delete vals.resting_hr;
   }
   return Object.entries(vals).map(([metric, value]) => ({
@@ -315,6 +325,8 @@ async function seed(ctx: AppContext): Promise<void> {
     showEvents: true,
   });
   await make('Last week: most steps', 'steps', 'total', -12, -6, dre, everyone);
+  await make('Deep sleep cup', 'sleep_deep', 'daily_avg', -4, 5, maya, [me, maya, dre]);
+  await make('Fastest 5K', 'pace:run:5000' as MetricKey, 'best_day', -9, 12, dre, [me, maya, dre]);
   await make('Run 80 km', 'distance', soloScoring('target'), -9, 12, me, [me], {
     goal: 80,
     solo: { kind: 'target' },

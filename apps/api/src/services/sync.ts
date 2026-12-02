@@ -9,6 +9,7 @@ import {
   HIDDEN_METRICS,
   isCustomMetric,
   isLiftMetric,
+  isPaceMetric,
   liftExercise,
   minDate,
   todayIn,
@@ -163,18 +164,22 @@ async function doSync(ctx: AppContext, userId: string, opts: SyncOptions): Promi
 export interface WindowScope {
   customMetrics: Record<string, MetricAggregate>;
   lifts: string[];
+  /** Speed-race keys (`pace:run:5000`) that open challenges score on. */
+  paces: string[];
 }
 
 export function scopeOf(open: ChallengeRow[]): WindowScope {
   const customMetrics: Record<string, MetricAggregate> = {};
   const lifts = new Set<string>();
+  const paces = new Set<string>();
   for (const ch of open) {
+    if (isPaceMetric(ch.metric)) paces.add(ch.metric);
     if (isCustomMetric(ch.metric))
       customMetrics[ch.metric.slice('custom:'.length).toLowerCase()] = ch.aggregate;
     const lift = liftExercise(ch.metric);
     if (lift) lifts.add(lift.exercise);
   }
-  return { customMetrics, lifts: [...lifts] };
+  return { customMetrics, lifts: [...lifts], paces: [...paces] };
 }
 
 export type FetchedWindow = Awaited<ReturnType<typeof fetchMerged>>;
@@ -207,6 +212,7 @@ export async function fetchWindow(
     water: { known: await storedWater(ctx, user.id, start, settledBefore) },
     customMetrics: scope.customMetrics,
     lifts: scope.lifts,
+    paces: scope.paces,
     timezone: user.timezone,
     goals: { known: knownGoals, maxFetches: opts.maxGoalFetches },
     // Everything a challenge can be scored on is also kept for the Trends screen.
@@ -240,6 +246,7 @@ export async function storeWindow(
     ...HEALTH_METRIC_KEYS,
     ...Object.keys(scope.customMetrics).map((n) => `custom:${n}`),
     ...scope.lifts.flatMap((l) => [`lift_max:${l}`, `lift_e1rm:${l}`]),
+    ...scope.paces,
   ]);
   const isManaged = (m: string) => managed.has(m) || m.startsWith('custom:') || isLiftMetric(m);
   const changes = await store(ctx, userId, start, end, fetched.merged, isManaged, fetched.partial);

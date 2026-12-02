@@ -262,6 +262,11 @@ export const createChallengeSchema = z
     recurrence: recurrenceSchema.optional(),
     /** A plain-text side bet, e.g. "Loser buys coffee". Not for solo challenges. */
     stake: stakeSchema.optional(),
+    /**
+     * The creator confirms everyone in the challenge will see each other's values of a health
+     * metric (deep sleep, heart rate variability...). Required for those; see needsHealthConsent.
+     */
+    shareHealth: z.boolean().optional(),
   })
   .refine((v) => v.endDate >= v.startDate, {
     message: 'End date must be on or after start date',

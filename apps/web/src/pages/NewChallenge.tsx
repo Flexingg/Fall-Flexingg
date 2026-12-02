@@ -3,7 +3,14 @@ import {
   BUILTIN_METRICS,
   BASELINE_CHOICES,
   daysBetween,
+  healthShareNote,
   isDateString,
+  needsHealthConsent,
+  PACE_PRESETS,
+  paceKey,
+  scoringPick,
+  KM_PER_MILE,
+  type PaceSport,
   SOLO_KINDS,
   SOLO_LABELS,
   soloScoring,
@@ -12,7 +19,6 @@ import {
   metricDef,
   METRICS,
   SCORING_LABELS,
-  scoringLabel,
   type MetricGroup,
   type WeightGoalParams,
   todayIn,
@@ -51,11 +57,14 @@ type Duration = '3' | 'weekend' | '7' | '30' | 'custom';
 const CUSTOM = 'custom' as const;
 /** One exercise: the heaviest set, or estimated 1RM gain. */
 const LIFT = 'lift' as const;
-type Choice = MetricKey | typeof CUSTOM | typeof LIFT;
+/** A speed race: the quickest time over a chosen distance. */
+const RACE = 'race' as const;
+type Choice = MetricKey | typeof CUSTOM | typeof LIFT | typeof RACE;
 
 function groupOf(choice: Choice): MetricGroup {
   if (choice === CUSTOM) return 'custom';
   if (choice === LIFT) return 'strength';
+  if (choice === RACE) return 'activity';
   return metricDef(choice as MetricKey).group;
 }
 
@@ -103,6 +112,14 @@ const DAILY_TARGETS: Partial<Record<MetricKey, number>> = {
   workouts: 1,
   sleep: 7,
   resting_hr: 60,
+  sleep_deep: 1.5,
+  sleep_light: 4,
+  sleep_rem: 1.5,
+  sleep_awake: 30,
+  sleep_latency: 15,
+  sleep_efficiency: 85,
+  hrv: 50,
+  floors: 10,
   lift_sets: 12,
   calorie_adherence: 80,
   macro_adherence: 80,
@@ -122,7 +139,11 @@ export function NewChallengePage() {
   const [name, setName] = useState('');
   const [metric, setMetric] = useState<Choice>('distance');
   const [lift, setLift] = useState('');
-  const [liftKind, setLiftKind] = useState<'lift_max:' | 'lift_e1rm:'>('lift_max:');
+  const [liftKind, setLiftKind] = useState<'lift_max:' | 'lift_1rm:' | 'lift_e1rm:'>('lift_max:');
+  const [raceSport, setRaceSport] = useState<PaceSport>('run');
+  const [racePreset, setRacePreset] = useState<string>('5000');
+  const [raceCustom, setRaceCustom] = useState('');
+  const [shareHealth, setShareHealth] = useState(false);
   const [weightGoal, setWeightGoal] = useState<WeightGoalParams | null>(null);
   const [customId, setCustomId] = useState('');
   const [customAgg, setCustomAgg] = useState<'sum' | 'avg'>('sum');
@@ -175,18 +196,34 @@ export function NewChallengePage() {
       : null;
   const isCustom = metric === CUSTOM;
   const isLift = metric === LIFT;
+  const isRace = metric === RACE;
+  const { units } = useDisplay();
+  // A race distance in metres: a preset, or typed in the person's own units (miles or km).
+  const raceMeters =
+    racePreset === 'custom'
+      ? Math.round(Number(raceCustom) * (units === 'imperial' ? KM_PER_MILE * 1000 : 1000))
+      : Number(racePreset);
+  const raceOk = raceMeters >= 100 && raceMeters <= 100_000;
   const metricKey: MetricKey | null = isCustom
     ? null
     : isLift
       ? lift
         ? (`${liftKind}${lift}` as MetricKey)
         : null
-      : (metric as MetricKey);
+      : isRace
+        ? raceOk
+          ? paceKey(raceSport, raceMeters)
+          : null
+        : (metric as MetricKey);
   const def = metricKey
     ? metricDef(metricKey)
     : isLift
       ? metricDef(`${liftKind}x` as MetricKey)
-      : null;
+      : isRace
+        ? metricDef(paceKey(raceSport, 5000))
+        : null;
+  const needsConsent = !!metricKey && needsHealthConsent(metricKey);
+  const healthNote = metricKey ? healthShareNote(metricKey) : null;
   const aggregate = isCustom ? customAgg : (def?.aggregate ?? 'sum');
   const needsTarget = def?.transform === 'weight_goal';
   const customChoice = customMetrics.data?.find((m) => m.categoryId === customId);
@@ -199,7 +236,7 @@ export function NewChallengePage() {
   const kind: SoloKind = kindOk(soloKind) ? soloKind : (SOLO_KINDS.find(kindOk) ?? 'average');
   const dir: 'up' | 'down' = direction ?? (def?.lowerIsBetter ? 'down' : 'up');
   const effScoring: ScoringMode = solo
-    ? soloScoring(kind, { heaviest: isLift && liftKind === 'lift_max:' })
+    ? soloScoring(kind, { heaviest: isLift && liftKind !== 'lift_e1rm:' })
     : scoring;
   const suggested =
     effScoring === 'streak' || (solo && kind === 'average')
@@ -208,7 +245,6 @@ export function NewChallengePage() {
         ? DEFAULT_GOALS[metric as MetricKey]
         : undefined;
   // Goals are typed in the person's own units (miles, pounds) and stored in metric.
-  const { units } = useDisplay();
   const typedGoal = (): number => Number(fromDisplayUnit(Number(goal), unit, units).toFixed(3));
   const goalNum = solo && needsTarget ? 100 : goal.trim() ? typedGoal() : (suggested ?? null);
   const suggestedShown =
@@ -244,8 +280,10 @@ export function NewChallengePage() {
   const placeholderName = isCustom
     ? (customChoice?.label ?? 'Custom')
     : isLift
-      ? `${liftLabel ?? 'Lift'} ${liftKind === 'lift_max:' ? 'Max' : '1RM Gain'}`
-      : `${def?.label} ${duration === 'weekend' ? 'Weekend' : duration === 'custom' ? 'Challenge' : `${duration}-Day`}`;
+      ? `${liftLabel ?? 'Lift'} ${liftKind === 'lift_max:' ? 'Max' : liftKind === 'lift_1rm:' ? '1RM' : '1RM Gain'}`
+      : isRace
+        ? `${def?.label ?? 'Speed race'} ${raceSport === 'any' ? '' : raceSport[0]!.toUpperCase() + raceSport.slice(1)}`.trim()
+        : `${def?.label} ${duration === 'weekend' ? 'Weekend' : duration === 'custom' ? 'Challenge' : `${duration}-Day`}`;
 
   function choose(next: Choice) {
     setMetric(next);
@@ -254,7 +292,9 @@ export function NewChallengePage() {
         ? null
         : next === LIFT
           ? metricDef(`${liftKind}x` as MetricKey)
-          : metricDef(next as MetricKey);
+          : next === RACE
+            ? metricDef(paceKey(raceSport, 5000))
+            : metricDef(next as MetricKey);
     // Keep the way to win if it still makes sense, otherwise the metric's default.
     if (d && !d.scoring.includes(scoring)) setScoring(d.scoring[0]!);
     setGoal('');
@@ -299,6 +339,7 @@ export function NewChallengePage() {
         teams: !solo && teams ? teamsRequest(teams) : undefined,
         recurrence: !solo && repeat ? repeatRequest(repeat) : undefined,
         params: needsTarget && weightGoal ? { weightGoal } : undefined,
+        shareHealth: needsConsent && !solo ? shareHealth : undefined,
       };
       const created = await post<ChallengeDetail>('/api/challenges', body);
       await invalidateSyncedData(qc);
@@ -319,6 +360,9 @@ export function NewChallengePage() {
     ...(group === 'strength'
       ? [{ key: LIFT as Choice, label: 'One exercise', icon: 'dumbbell' as const }]
       : []),
+    ...(group === 'activity'
+      ? [{ key: RACE as Choice, label: 'Speed race', icon: 'timer' as const }]
+      : []),
     ...(group === 'custom'
       ? [{ key: CUSTOM as Choice, label: 'Custom', icon: 'plus' as const }]
       : []),
@@ -326,10 +370,73 @@ export function NewChallengePage() {
 
   const details = () => (
     <>
-      {def?.hint && !isCustom && (
+      {def && !isCustom && !isRace && (def.blurb || def.hint) && (
         <p className="muted" style={{ fontSize: 12, lineHeight: 1.45, marginTop: 10 }}>
+          {def.blurb && <b style={{ color: 'var(--text)' }}>{def.label}: </b>}
+          {def.blurb ? `${def.blurb}. ` : ''}
           {def.hint}
         </p>
+      )}
+
+      {isRace && (
+        <div className="stack" style={{ marginTop: 10 }}>
+          <Seg
+            label="Activity"
+            value={raceSport}
+            onChange={setRaceSport}
+            options={[
+              { value: 'run', label: 'Run' },
+              { value: 'walk', label: 'Walk' },
+              { value: 'ride', label: 'Ride' },
+              { value: 'any', label: 'Any' },
+            ]}
+          />
+          <label className="input">
+            <select
+              value={racePreset}
+              onChange={(e) => setRacePreset(e.target.value)}
+              aria-label="Race distance"
+            >
+              {PACE_PRESETS.map((p) => (
+                <option key={p.meters} value={String(p.meters)}>
+                  {p.label}
+                </option>
+              ))}
+              <option value="custom">Another distance…</option>
+            </select>
+          </label>
+          {racePreset === 'custom' && (
+            <label className="input">
+              <input
+                inputMode="decimal"
+                value={raceCustom}
+                onChange={(e) => setRaceCustom(e.target.value.replace(/[^\d.]/g, ''))}
+                aria-label="Custom race distance"
+              />
+              <span>{units === 'imperial' ? 'miles' : 'km'} (between 0.1 and 100)</span>
+            </label>
+          )}
+          <p className="muted" style={{ fontSize: 12, lineHeight: 1.45 }}>
+            {def?.hint ?? 'Pick a distance between 0.1 and 100 km.'}
+          </p>
+        </div>
+      )}
+
+      {healthNote && (
+        <div className="notice" role="note" style={{ marginTop: 10 }}>
+          {solo ? 'Only you will see this. It is not shared.' : healthNote}
+          {needsConsent && !solo && (
+            <label className="row" style={{ gap: 10, marginTop: 8, fontWeight: 600 }}>
+              <input
+                type="checkbox"
+                checked={shareHealth}
+                onChange={(e) => setShareHealth(e.target.checked)}
+                aria-label="I understand and want to share this"
+              />
+              <span>I understand, share it in this challenge</span>
+            </label>
+          )}
+        </div>
       )}
 
       {isLift && (
@@ -367,6 +474,7 @@ export function NewChallengePage() {
             }}
             options={[
               { value: 'lift_max:', label: 'Heaviest set' },
+              { value: 'lift_1rm:', label: 'Est. 1-rep max' },
               { value: 'lift_e1rm:', label: '1RM gain %' },
             ]}
           />
@@ -535,7 +643,7 @@ export function NewChallengePage() {
                 </label>
                 <small className="muted" style={{ lineHeight: 1.45 }}>
                   Compared with your{' '}
-                  {isLift && liftKind === 'lift_max:' ? 'best day' : 'daily average'} over the{' '}
+                  {isLift && liftKind !== 'lift_e1rm:' ? 'best day' : 'daily average'} over the{' '}
                   {baselineDays} days before the start. If there was no data then, there is nothing
                   to compare with.
                 </small>
@@ -591,7 +699,7 @@ export function NewChallengePage() {
               >
                 {scoringOptions.map((s) => (
                   <option key={s} value={s}>
-                    {scoringLabel(s, aggregate)}
+                    {def ? scoringPick(def, s) : SCORING_LABELS[s]}
                   </option>
                 ))}
               </select>
@@ -792,6 +900,8 @@ export function NewChallengePage() {
               !scoringOk ||
               (isCustom && !customChoice) ||
               (isLift && !lift) ||
+              (isRace && !raceOk) ||
+              (needsConsent && !solo && !shareHealth) ||
               (needsTarget && !weightGoal)
             }
           >
