@@ -2,7 +2,7 @@
  * Three concentric rings, as in the Today mockup. Values are 0..1+ (a ring stops at full). Optionally
  * labelled for screen readers with what each ring is.
  */
-export const RING_COLORS = ['var(--volt)', 'var(--text)', 'var(--muted)'];
+export const RING_COLORS = ['var(--ring-1)', 'var(--ring-2)', 'var(--ring-3)'];
 
 export function Rings({
   values,

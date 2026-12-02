@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { impact } from '../lib/haptics';
+import { parseSplashMemory, SPLASH_KEY, splashDue } from '../lib/splashRule';
 
 /**
  * The animated launch screen: a start line pinches into the logo tile, chevrons punch up and the
@@ -7,7 +8,8 @@ import { impact } from '../lib/haptics';
  * "Step it up." holds for a beat, then the word rattles through burn, lift, run, eat, drink, fast,
  * sleep. A giant "THROW IT DOWN" is hurled onto the screen like a gauntlet, lands, then drives on
  * down to the bottom, wiping the splash away as the app fades in behind it. If the app isn't ready
- * yet it waits, landed, until it is (tap to skip once it is). Played once per app start.
+ * yet it waits, landed, until it is. A tap skips it at any point (it leaves as soon as the app is
+ * ready). It plays on the first launch, after an update, and then at most once a day (splashRule.ts).
  *
  * The timeline lives in global.css (intro in design seconds × --s, then real seconds from --t);
  * keep THROW_AT_MS / PLAY_MS in step with it.
@@ -39,7 +41,14 @@ const hold = () => {
   }
 };
 
-/** Browser automation skips it so tests don't wait for it (`?splash=1` forces it, for its own test). */
+declare const __APP_BUILD__: string;
+/** Changes with every build, so the first launch after an update plays it again. */
+const BUILD = typeof __APP_BUILD__ === 'undefined' ? 'dev' : __APP_BUILD__;
+
+/**
+ * Browser automation skips it so tests don't wait for it (`?splash=1` forces it, for its own test);
+ * otherwise it follows the once-a-day rule.
+ */
 export function shouldShowSplash(): boolean {
   if (played) return false;
   try {
@@ -48,7 +57,21 @@ export function shouldShowSplash(): boolean {
   } catch {
     /* no window.location.search */
   }
-  return !navigator.webdriver;
+  if (navigator.webdriver) return false;
+  try {
+    return splashDue(parseSplashMemory(localStorage.getItem(SPLASH_KEY)), BUILD, Date.now());
+  } catch {
+    return true; // storage blocked: fine to show it, it only costs a moment
+  }
+}
+
+/** Remember it played, as soon as it starts (so quitting mid-way doesn't make it replay). */
+function rememberSplash() {
+  try {
+    localStorage.setItem(SPLASH_KEY, JSON.stringify({ at: Date.now(), build: BUILD }));
+  } catch {
+    /* storage blocked */
+  }
 }
 
 const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
@@ -59,6 +82,12 @@ export function LaunchSplash({ ready, onDone }: { ready: boolean; onDone: () => 
   const started = useRef(performance.now());
   const done = useRef(false);
   const still = reduced();
+  /** Tapped before the app was ready: leave the moment it is. */
+  const [skipping, setSkipping] = useState(false);
+
+  useEffect(() => {
+    if (!hold()) rememberSplash();
+  }, []);
 
   // Reduced motion shows one still frame for a moment; otherwise note when the throw has landed,
   // so the sweep can wait there for the app.
@@ -89,6 +118,10 @@ export function LaunchSplash({ ready, onDone }: { ready: boolean; onDone: () => 
 
   useEffect(() => {
     if (!ready || hold()) return;
+    if (skipping) {
+      finish();
+      return;
+    }
     if (still) {
       if (landed) finish();
       return;
@@ -97,7 +130,7 @@ export function LaunchSplash({ ready, onDone }: { ready: boolean; onDone: () => 
     const t = setTimeout(finish, PLAY_MS + 1500);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, landed, still]);
+  }, [ready, landed, still, skipping]);
 
   const waiting = landed && !ready;
   return (
@@ -119,8 +152,10 @@ export function LaunchSplash({ ready, onDone }: { ready: boolean; onDone: () => 
           end();
       }}
       onPointerDown={() => {
-        // Tap to skip, once the logo has formed and the app is ready to show.
-        if (ready && performance.now() - started.current > 600) finish();
+        // Tap to skip. Ignore the very first instant (the tap that launched the app).
+        if (performance.now() - started.current < 300) return;
+        if (ready) finish();
+        else setSkipping(true);
       }}
       role="img"
       aria-label={`Gauntlet. Throw it down. ${SPLASH_WORDS.map((w) => `${w} it up.`).join(' ')}`}

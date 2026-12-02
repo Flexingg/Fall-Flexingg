@@ -17,7 +17,7 @@ import {
   login as apiLogin,
   logout as apiLogout,
   onSignedOut,
-  refreshSession,
+  refreshOutcome,
   setApiBase,
 } from './api';
 import { DirectError } from './direct/DirectBackend';
@@ -34,6 +34,7 @@ import {
   type Mode,
 } from './session';
 import { applyAccountSettings } from './display';
+import { applyAccountTheme } from './theme';
 import { storage } from './storage';
 
 type Status = 'loading' | 'signedOut' | 'signedIn';
@@ -77,7 +78,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
 
   // Units, clock and number format follow the account as soon as it is known.
-  useLayoutEffect(() => applyAccountSettings(user?.settings), [user?.settings]);
+  useLayoutEffect(() => {
+    applyAccountSettings(user?.settings);
+    applyAccountTheme(user?.settings);
+  }, [user?.settings]);
 
   useEffect(() => {
     let cancelled = false;
@@ -117,7 +121,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!stored?.mode) await saveStored({ mode: 'server', serverUrl: getApiBase() });
       }
 
-      if (!(await refreshSession())) return done('signedOut');
+      // Only a refusal signs anyone out. No network yet (just woke from sleep) opens the app
+      // signed in without the profile; the effect below fetches it as soon as the network is back.
+      const outcome = await refreshOutcome();
+      if (outcome === 'denied') return done('signedOut');
+      if (outcome !== 'ok') return done('signedIn', null, 'server');
       try {
         done('signedIn', await get<MeUser>('/api/me'), 'server');
       } catch (err) {
@@ -137,6 +145,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       off();
     };
   }, [qc]);
+
+  // Opened without the profile (offline at launch): keep asking until it arrives.
+  useEffect(() => {
+    if (status !== 'signedIn' || user || mode !== 'server') return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let delay = 2000;
+    const attempt = async () => {
+      clearTimeout(timer);
+      try {
+        const me = await get<MeUser>('/api/me');
+        if (!cancelled) setUser(me);
+      } catch (err) {
+        if (cancelled) return;
+        if (err instanceof ApiError && err.status !== 0 && err.status < 500) return;
+        timer = setTimeout(attempt, delay);
+        delay = Math.min(delay * 2, 30_000);
+      }
+    };
+    void attempt();
+    const again = () => {
+      delay = 2000;
+      void attempt();
+    };
+    window.addEventListener('online', again);
+    document.addEventListener('visibilitychange', again);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      window.removeEventListener('online', again);
+      document.removeEventListener('visibilitychange', again);
+    };
+  }, [status, user, mode]);
 
   const finish = useCallback((res: LoginResponse) => {
     if (res.status === 'ok') {

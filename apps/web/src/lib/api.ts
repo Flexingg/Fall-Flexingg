@@ -19,11 +19,20 @@ let apiBase = API_BASE;
 export const getApiBase = () => apiBase;
 export function setApiBase(url: string) {
   apiBase = url.replace(/\/+$/, '');
-  accessToken = null;
+  setAccessToken(null);
 }
 
 let accessToken: string | null = null;
-let refreshing: Promise<boolean> | null = null;
+/** Bumped whenever the access token changes, so a request can tell "someone already refreshed". */
+let tokenVersion = 0;
+function setAccessToken(t: string | null) {
+  accessToken = t;
+  tokenVersion++;
+}
+/** ok: new token. denied: the server refused the refresh token (signed out). offline: never reached
+ * the server. unavailable: reached it but it errored (5xx). Only `denied` should sign anyone out. */
+export type RefreshOutcome = 'ok' | 'denied' | 'offline' | 'unavailable';
+let refreshing: Promise<RefreshOutcome> | null = null;
 const signedOutListeners = new Set<() => void>();
 
 export function onSignedOut(fn: () => void) {
@@ -38,6 +47,9 @@ function headers(extra: Record<string, string> = {}): Record<string, string> {
   return h;
 }
 
+const offlineError = () =>
+  new ApiError("Can't reach Gauntlet. Check your connection.", 0, 'offline');
+
 async function raw(path: string, init: RequestInit & { json?: unknown } = {}): Promise<Response> {
   const { json, ...rest } = init;
   try {
@@ -48,7 +60,7 @@ async function raw(path: string, init: RequestInit & { json?: unknown } = {}): P
       body: json !== undefined ? JSON.stringify(json) : rest.body,
     });
   } catch {
-    throw new ApiError("Can't reach Gauntlet. Check your connection.", 0, 'offline');
+    throw offlineError();
   }
 }
 
@@ -62,22 +74,33 @@ async function parse<T>(res: Response): Promise<T> {
 
 /** Use the refresh token (cookie on web, stored token on Android) to get a new access token. */
 export function refreshSession(): Promise<boolean> {
-  refreshing ??= (async () => {
+  return refreshOutcome().then((o) => o === 'ok');
+}
+
+/**
+ * One refresh at a time: every caller that arrives while it runs waits for the same one (the refresh
+ * token rotates, so a second concurrent refresh would be refused and sign the person out).
+ */
+export function refreshOutcome(): Promise<RefreshOutcome> {
+  refreshing ??= (async (): Promise<RefreshOutcome> => {
     try {
       const stored = isNative ? await storage.get(REFRESH_KEY) : null;
-      if (isNative && !stored) return false;
+      if (isNative && !stored) return 'denied';
       const res = await raw('/api/auth/refresh', {
         method: 'POST',
         json: stored ? { refreshToken: stored } : {},
       });
       if (!res.ok) {
-        if (res.status === 401) await clearSession();
-        return false;
+        if (res.status === 401) {
+          await clearSession();
+          return 'denied';
+        }
+        return 'unavailable';
       }
       await adoptTokens(await res.json());
-      return true;
-    } catch {
-      return false;
+      return 'ok';
+    } catch (err) {
+      return err instanceof ApiError && err.status === 0 ? 'offline' : 'unavailable';
     } finally {
       refreshing = null;
     }
@@ -86,12 +109,12 @@ export function refreshSession(): Promise<boolean> {
 }
 
 async function adoptTokens(t: RefreshResponse) {
-  accessToken = t.accessToken;
+  setAccessToken(t.accessToken);
   if (t.refreshToken) await storage.set(REFRESH_KEY, t.refreshToken);
 }
 
 async function clearSession() {
-  accessToken = null;
+  setAccessToken(null);
   await storage.set(REFRESH_KEY, null);
 }
 
@@ -99,18 +122,29 @@ export async function api<T>(
   path: string,
   init: RequestInit & { json?: unknown } = {},
 ): Promise<T> {
-  if (!accessToken) await refreshSession();
+  if (!accessToken) await refreshOutcome();
+  const sentWith = tokenVersion;
   let res = await raw(path, init);
   if (res.status === 401) {
-    if (await refreshSession()) res = await raw(path, init);
-    else signedOutListeners.forEach((fn) => fn());
+    // A burst of requests sent with an expired token all come back 401 together. If another one
+    // already got a new token while this one was in flight, just resend; otherwise share the one
+    // refresh (see refreshOutcome) and resend.
+    if (accessToken && tokenVersion !== sentWith) res = await raw(path, init);
+    else {
+      const outcome = await refreshOutcome();
+      if (outcome === 'ok') res = await raw(path, init);
+      else if (outcome === 'denied') signedOutListeners.forEach((fn) => fn());
+      // Offline or a server hiccup while refreshing is not "signed out": say so and let the caller retry.
+      else if (outcome === 'offline') throw offlineError();
+      else throw new ApiError('Gauntlet is having trouble right now. Try again soon.', 503);
+    }
   }
   return parse<T>(res);
 }
 
 /** The sign-in header, for requests made outside fetch (an upload that reports progress). */
 export async function authHeader(): Promise<Record<string, string>> {
-  if (!accessToken) await refreshSession();
+  if (!accessToken) await refreshOutcome();
   return accessToken ? { Authorization: `Bearer ${accessToken}` } : {};
 }
 

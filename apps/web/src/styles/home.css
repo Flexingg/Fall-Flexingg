@@ -1,0 +1,117 @@
+/* Today, calm: the challenge standing and the one-time cards (reviews, limited-time badges) sit on
+   the normal card surface with a small accent, so the screen is not a wall of neon. */
+
+.hero.calm {
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--volt);
+}
+.hero.calm .badge {
+  background: var(--volt-wash);
+  color: var(--volt);
+}
+.hero.calm small {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.tc {
+  position: relative;
+  margin-top: 12px;
+}
+.tc-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  padding: 12px 44px 12px 14px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  color: var(--text);
+}
+.tc-main + .tc-x {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+.tc-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--volt-wash);
+  color: var(--volt);
+  flex: none;
+}
+.tc-kick {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.tc-title {
+  display: block;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.tc .bd-limited-card {
+  margin-top: 0;
+  background: var(--card);
+  border-color: var(--line);
+}
+.tc .bd-limited-kick {
+  color: var(--muted) !important;
+}
+.tc .bd-ends {
+  color: var(--text);
+  font-weight: 700;
+}
+.tc.pinned .tc-main {
+  border-color: var(--line-2);
+}
+.tc-x {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--dim);
+}
+.tc-x.on {
+  color: var(--volt);
+}
+.tc-restore {
+  display: block;
+  margin: 10px auto 0;
+  padding: 6px 12px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.tc-menu {
+  gap: 4px;
+}
+.tc-opt {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 0 8px;
+  font-size: 16px;
+  font-weight: 700;
+  text-align: left;
+  color: var(--text);
+}
+.tc-opt + .tc-opt {
+  border-top: 1px solid var(--line);
+}

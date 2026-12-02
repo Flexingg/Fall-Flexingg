@@ -1,13 +1,17 @@
 import type { PublicUser } from '@gauntlet/shared';
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router';
 import { useAuth } from '../lib/auth';
 import { ApiError, post } from '../lib/api';
 import { fmtDate } from '../lib/format';
+import { isOfflineError } from '../lib/retryPolicy';
+import { errorHasData } from '../lib/staleError';
 import { attachToastHost, DEFAULT_TOAST_MS, toast, type ToastState } from '../lib/toast';
 import { Icon } from './Icon';
 import '../styles/adminUsers.css';
 import '../styles/feel.css';
+import '../styles/droid.css';
 
 export function Avatar({
   user,
@@ -145,7 +149,20 @@ export function Toggle({
 }
 
 export function ErrorBox({ error }: { error: unknown }) {
+  const qc = useQueryClient();
   if (!error) return null;
+  // A refresh failed but the screen still has its numbers: keep them, say so quietly.
+  if (
+    (error as { code?: string }).code !== 'sparky_key_invalid' &&
+    errorHasData(qc.getQueryCache(), error)
+  )
+    return (
+      <div className="stale-hint" role="status" data-testid="stale-hint">
+        {isOfflineError(error)
+          ? 'Offline. Showing what we had a moment ago.'
+          : 'Couldn’t refresh just now. Showing what we had.'}
+      </div>
+    );
   const msg =
     error instanceof ApiError || error instanceof Error ? error.message : 'Something went wrong';
   const reconnect = (error as { code?: string }).code === 'sparky_key_invalid';

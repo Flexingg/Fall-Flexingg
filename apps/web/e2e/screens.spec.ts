@@ -2737,3 +2737,191 @@ test('the first screen does not download the whole app', async ({ page }) => {
   // Admin and the other screens are fetched later, once the app is idle.
   expect(scripts.some((u) => /\/assets\/AdminBadges-/.test(u))).toBe(false);
 });
+
+test('Today is calm: review cards can be dismissed for good, pinned, and brought back', async ({
+  page,
+}) => {
+  await demoSignIn(page);
+  // The 3rd of next month, so last month's review is on offer.
+  const now = new Date();
+  await page.clock.setFixedTime(
+    new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 3, 12)),
+  );
+  await page.goto('/');
+  const review = page.getByRole('link', {
+    name: new RegExp(`Your ${MONTH_NAMES[now.getUTCMonth()]} in review`),
+  });
+  await expect(review).toBeVisible();
+  await snap(page, '5x-home-calm');
+
+  // Close it: gone, and still gone after a reload (it is saved on the account).
+  await page
+    .getByTestId('today-card')
+    .filter({ has: review })
+    .getByRole('button', { name: 'Dismiss this card' })
+    .click();
+  await expect(review).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
+  await expect(page.getByTestId('restore-cards')).toBeVisible();
+  await expect(review).toHaveCount(0);
+  // The review is still on Me.
+  await page.goto('/me');
+  await expect(page.getByRole('link', { name: /in review|\d{4}$/ }).first()).toBeVisible();
+
+  // Bring it back, then pin it from the long-press menu.
+  await page.goto('/');
+  await page.getByTestId('restore-cards').click();
+  await expect(review).toBeVisible();
+  await review.click({ button: 'right' });
+  await page.getByRole('button', { name: 'Keep on Today' }).click();
+  await expect(page.getByRole('button', { name: 'Unpin this card' })).toBeVisible();
+  await page.reload();
+  await expect(review).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Unpin this card' })).toBeVisible();
+
+  // Leave the demo account as we found it.
+  await page.getByRole('button', { name: 'Unpin this card' }).click();
+  await expect(page.getByRole('button', { name: 'Unpin this card' })).toHaveCount(0);
+});
+
+// ---------- Theme colour ----------
+
+/** Elements anywhere on the page still painted in (nearly) the original neon lime. */
+async function neonLeft(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const out: string[] = [];
+    const near = (c: string) => {
+      const m = c.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+      return !!m && Math.abs(+m[1]! - 198) < 40 && +m[2]! > 220 && +m[3]! < 90;
+    };
+    for (const el of document.querySelectorAll('body *')) {
+      // The preset swatches show each colour as it would be, so the Volt one is meant to be lime.
+      if (el.closest('.theme-presets')) continue;
+      const cs = getComputedStyle(el);
+      for (const p of ['color', 'backgroundColor', 'borderTopColor', 'fill', 'stroke'] as const)
+        if (near(cs[p])) out.push(`${el.tagName}.${(el as HTMLElement).className}:${p}`);
+    }
+    return out;
+  });
+}
+
+const rootVar = (page: Page, name: string) =>
+  page.evaluate((n) => document.documentElement.style.getPropertyValue(n).trim(), name);
+
+test('theme colour: pick a preset, every accent follows, and it persists after a reload', async ({
+  page,
+}) => {
+  await demoSignIn(page);
+  await page.goto('/me');
+  const settings = page.getByTestId('theme-settings');
+  await settings.scrollIntoViewIfNeeded();
+  await expect(settings.getByText('Theme colour'))
+    .toBeVisible()
+    .catch(() => undefined);
+  await snap(page, '5x-theme-settings');
+
+  const before = await page.evaluate(() =>
+    getComputedStyle(document.documentElement).getPropertyValue('--volt').trim(),
+  );
+  expect(before.toLowerCase()).toBe('#c6ff00');
+
+  await page.getByTestId('theme-preset-blue').click();
+  const blue = await rootVar(page, '--volt');
+  expect(blue).toMatch(/^#[0-9a-f]{6}$/);
+  expect(blue).not.toBe('#c6ff00');
+  // The story colours and rings moved with it.
+  expect(await rootVar(page, '--story-0')).toBe(blue);
+  expect(await rootVar(page, '--ring-1')).toBe(blue);
+  await expect(page.getByTestId('theme-preset-blue')).toHaveAttribute('aria-pressed', 'true');
+  expect(await neonLeft(page)).toEqual([]);
+
+  // The wheel works from the keyboard too.
+  const wheel = page.getByRole('slider', { name: 'Theme colour hue' });
+  const hue = Number(await wheel.getAttribute('aria-valuenow'));
+  await wheel.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(wheel).toHaveAttribute('aria-valuenow', String(hue + 3));
+  await page.getByTestId('theme-preset-blue').click();
+
+  await page.reload();
+  await expect(
+    page.getByRole('heading', { name: 'Me' }).or(page.getByText('Theme colour')),
+  ).toBeVisible();
+  expect(await rootVar(page, '--volt')).toBe(blue);
+
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
+  await snap(page, '5x-theme-blue-today');
+  expect(await neonLeft(page)).toEqual([]);
+
+  // Month in review takes its colours from the same wheel.
+  const now = new Date();
+  await page.goto(`/review/${now.toISOString().slice(0, 7)}`);
+  await expect(page.getByTestId('story-card')).toBeVisible();
+  await snap(page, '5x-theme-blue-review-0');
+  await page.getByRole('button', { name: 'Next card' }).click();
+  await page.getByRole('button', { name: 'Next card' }).click();
+  await snap(page, '5x-theme-blue-review-2');
+  expect(await neonLeft(page)).toEqual([]);
+
+  // Reset puts the original back.
+  await page.goto('/me');
+  await page.getByRole('button', { name: 'Reset to default' }).click();
+  expect((await rootVar(page, '--volt')).toLowerCase()).not.toBe(blue);
+  await page.reload();
+  expect(await page.evaluate(() => localStorage.getItem('gauntlet.theme'))).toBeNull();
+});
+
+// Flaky-network tests: requests are failed from the page's side, which the service worker would bypass.
+test.describe('when the network drops', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  test('a failed refresh on a screen with data keeps the data, then recovers when the network is back', async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await signIn(page);
+    await expect(page.getByText('Weekend 100K').first()).toBeVisible();
+    await page.waitForLoadState('networkidle');
+
+    // The network drops (a phone just woke up): every request fails before reaching the server.
+    await page.route('**/api/**', (route) => route.abort('internetdisconnected'));
+    // Today looks again every minute; give its retries (about a minute of backoff) time to run out.
+    for (let i = 0; i < 24; i++) {
+      await page.clock.runFor(10_000);
+      await page.waitForTimeout(50);
+    }
+    await expect(page.getByTestId('stale-hint').first()).toBeVisible();
+    await expect(page.getByText('Weekend 100K').first()).toBeVisible();
+    await expect(page.locator('.error')).toHaveCount(0);
+    await expect(page.getByText("Can't reach Gauntlet")).toHaveCount(0);
+    await snap(page, '5z-offline-keeps-data');
+
+    // The network returns: the failed reads are retried straight away, no waiting for the next poll.
+    await page.unroute('**/api/**');
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await page.clock.runFor(1000);
+    await expect(page.getByTestId('stale-hint')).toHaveCount(0);
+    await expect(page.getByText('Weekend 100K').first()).toBeVisible();
+  });
+
+  test('opening the app with no network says so, then carries on when it is back', async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await signIn(page);
+    await page.waitForLoadState('networkidle');
+    // Launch while the phone has no network yet: nothing to show, so the message stays.
+    await page.route('**/api/**', (route) => route.abort('internetdisconnected'));
+    await page.goto('/');
+    await expect(page.getByText(/Can.t reach Gauntlet/).first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Today' })).toHaveCount(0);
+    // The network comes back: no login screen, no manual reload.
+    await page.unroute('**/api/**');
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await page.clock.runFor(10_000);
+    await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
+    await expect(page.getByText('Weekend 100K').first()).toBeVisible();
+  });
+});

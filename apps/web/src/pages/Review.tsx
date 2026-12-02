@@ -382,7 +382,7 @@ export function ReviewPage() {
 
   return (
     <div
-      className="story"
+      className={`story c${index % 4}`}
       role="dialog"
       aria-modal="true"
       aria-label={`${parsed.label} in review`}

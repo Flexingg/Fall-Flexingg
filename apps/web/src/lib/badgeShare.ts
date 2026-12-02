@@ -4,11 +4,12 @@
  * otherwise saves it. The Android app can only share text and a link (no file-sharing plugin ships
  * with the app), so it shares those.
  */
-import type { BadgeView } from '@gauntlet/shared';
+import { buildPalette, type BadgeView } from '@gauntlet/shared';
 import { BADGE_PATHS, MEDAL_COLORS, medalOf, type Medal } from '../components/BadgeIcon';
 import { getApiBase } from './api';
 import { earnedLine, tierLabelOf } from './badges';
 import { isNative } from './platform';
+import { accentHex, getTheme } from './theme';
 import { shareLink } from './share';
 
 const W = 1080;
@@ -68,7 +69,7 @@ export async function drawBadgeCard(card: BadgeCard): Promise<Blob> {
   canvas.height = H;
   const ctx = canvas.getContext('2d')!;
   const bg = ctx.createRadialGradient(W / 2, 560, 80, W / 2, 560, 900);
-  bg.addColorStop(0, '#1d2300');
+  bg.addColorStop(0, buildPalette(getTheme()).vars['--volt-deep']!);
   bg.addColorStop(1, '#0c0c0d');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, W, H);
@@ -76,7 +77,7 @@ export async function drawBadgeCard(card: BadgeCard): Promise<Blob> {
   const font = (w: number, px: number) =>
     `${w} ${px}px "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#c6ff00';
+  ctx.fillStyle = accentHex();
   ctx.font = font(900, 40);
   ctx.fillText('G A U N T L E T', W / 2, 120);
 
@@ -121,7 +122,7 @@ export async function drawBadgeCard(card: BadgeCard): Promise<Blob> {
   ctx.font = font(500, 34);
   const desc = wrap(ctx, badge.description, W - 200);
   desc.slice(0, 2).forEach((l, i) => ctx.fillText(l, W / 2, y + i * 44));
-  ctx.fillStyle = '#c6ff00';
+  ctx.fillStyle = accentHex();
   ctx.font = font(800, 34);
   ctx.fillText(
     [card.who, card.level ? `Level ${card.level}` : null, card.when].filter(Boolean).join('  ·  '),

@@ -13,10 +13,16 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <!-- Dark behind the WebView until its first frame, so a light-mode phone doesn't flash white. -->
+        <item name="android:windowBackground">@color/gauntlet_bg</item>
     </style>
 
 
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="android:background">@drawable/splash</item>
+        <!-- Android 12+ ignores the drawable above: it paints this colour behind the launcher icon,
+             then hands over to the app's theme with no white frame in between. -->
+        <item name="windowSplashScreenBackground">@color/gauntlet_bg</item>
+        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
     </style>
 </resources>

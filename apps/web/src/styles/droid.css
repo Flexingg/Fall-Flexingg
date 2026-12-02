@@ -1,0 +1,25 @@
+/* Android performance and offline polish: the quiet "offline" hint, cheap list rows, and animations
+   that stop when nobody can see them. */
+
+/* A refresh failed but the screen still shows its last numbers: a small muted line, not a red box. */
+.stale-hint {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+  padding: 2px 4px;
+}
+
+/* Long lists: from the 8th row on (always below the first screen) rows far off screen aren't laid
+   out or painted until they scroll near. The size hint keeps the scroll position steady. */
+.list > .item:nth-child(n + 8) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 64px;
+}
+
+/* The app is in the background (set by lib/appVisibility.ts): stop every running animation, so a
+   medal's shimmer can't keep the GPU awake behind the lock screen. */
+html[data-app-hidden] *,
+html[data-app-hidden] *::before,
+html[data-app-hidden] *::after {
+  animation-play-state: paused !important;
+}

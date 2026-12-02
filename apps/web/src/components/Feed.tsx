@@ -75,7 +75,7 @@ export function ChallengeHero({ c }: { c: ChallengeSummary }) {
     line = `${amount(c.gap.amount)} ahead of ${c.gap.user.displayName.split(' ')[0]}`;
   else line = `${amount(c.myScore)} so far`;
   return (
-    <Link to={`/c/${c.id}`} className="hero">
+    <Link to={`/c/${c.id}`} className="hero calm">
       <div className="badge">
         {c.solo ? `${Math.round(c.solo.progress * 100)}%` : c.myRank ? ordinal(c.myRank) : '–'}
       </div>

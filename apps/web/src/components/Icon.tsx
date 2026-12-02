@@ -15,7 +15,8 @@ export type IconName =
   | 'check'
   | 'close'
   | 'settings'
-  | 'bell';
+  | 'bell'
+  | 'pin';
 
 const PATHS: Record<IconName, string> = {
   bell: 'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4',
@@ -45,6 +46,7 @@ const PATHS: Record<IconName, string> = {
   refresh: 'M20 11a8 8 0 1 0-2 5.3M20 4v7h-7',
   user: 'M12 4a4 4 0 1 0 0 8a4 4 0 1 0 0-8M4 21c0-5 16-5 16 0',
   check: 'M5 12l5 5 9-10',
+  pin: 'M9 4h6l-1 6 3 3H7l3-3zM12 13v7',
   close: 'M6 6l12 12M18 6L6 18',
   settings:
     'M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6M19 12l2-1-1-3-2 .3-1.4-1.4.3-2-3-1-1 2h-2l-1-2-3 1 .3 2L6 7.3 4 7 3 10l2 1v2l-2 1 1 3 2-.3 1.4 1.4-.3 2 3 1 1-2h2l1 2 3-1-.3-2 1.4-1.4 2 .3 1-3-2-1z',
