@@ -2957,3 +2957,110 @@ test('theme colour: the tab icon follows the theme and goes back to the original
   // The Android-only icon switch is not offered in a browser.
   await expect(page.getByTestId('app-icon-setting')).toHaveCount(0);
 });
+// ---------- Swipe Today cards away ----------
+
+test('Today cards swipe away: one card, every card on a far swipe, pinned ones stay, with Undo', async ({
+  page,
+}) => {
+  await demoSignIn(page);
+  // Early January: last year's review and December's are on offer. Reviews are faked so the demo
+  // has two to dismiss, and a third (November) to pin.
+  const year = new Date().getUTCFullYear();
+  const [dec, nov, yr] = [`${year}-12`, `${year}-11`, String(year)];
+  await page.route('**/api/me/reviews', (route) =>
+    route.fulfill({ json: { months: [dec, nov], years: [yr] } }),
+  );
+  const ids = [`review:month:${dec}`, `review:year:${yr}`];
+  const pinnedId = `review:month:${nov}`;
+  const card = (id: string) => page.locator(`[data-card="${id}"]`);
+  try {
+    // Early December: November's review is on offer, so pin that one...
+    await page.clock.setFixedTime(new Date(Date.UTC(year, 11, 3, 12)));
+    await page.goto('/');
+    await card(pinnedId).click({ button: 'right' });
+    await page.getByRole('button', { name: 'Keep on Today' }).click();
+    await expect(card(pinnedId).getByRole('button', { name: 'Unpin this card' })).toBeVisible();
+    // ...then jump to early January: December's and the year's reviews, plus the pinned one.
+    await page.clock.setFixedTime(new Date(Date.UTC(year + 1, 0, 3, 12)));
+    await page.reload();
+    await expect(page.getByTestId('today-card')).toHaveCount(3);
+
+    /** Drag a card sideways with the mouse; `hold` leaves the button down. */
+    async function swipe(id: string, dx: number, hold = false) {
+      const box = (await card(id).boundingBox())!;
+      // Start near the far side so a long swipe stays on screen (clear of the x button).
+      const x = dx < 0 ? box.x + box.width - 56 : box.x + 24;
+      const y = box.y + box.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + dx, y, { steps: 14 });
+      if (!hold) await page.mouse.up();
+    }
+    const toast = page.locator('.toast');
+
+    // Pinned: pulled a little, says so, and springs back. Never dismissed.
+    await swipe(pinnedId, -200, true);
+    await expect(card(pinnedId).locator('.tc-cue-pinned')).toBeVisible();
+    await page.mouse.up();
+    await expect(card(pinnedId)).toBeVisible();
+    await expect(card(pinnedId).getByTestId('card-slide')).toHaveCSS('transform', 'none');
+    await expect(toast).toHaveCount(0);
+
+    // A short swipe springs back, and the tap that ends it doesn't open the review.
+    await swipe(ids[0]!, -20);
+    await expect(card(ids[0]!)).toBeVisible();
+    await expect(card(ids[0]!).getByTestId('card-slide')).toHaveCSS('transform', 'none');
+    expect(new URL(page.url()).pathname).toBe('/');
+
+    // A long enough swipe dismisses just that card; Undo brings it back.
+    await swipe(ids[0]!, 190);
+    await expect(card(ids[0]!)).toHaveCount(0);
+    await expect(card(ids[1]!)).toBeVisible();
+    await expect(toast).toContainText('Card dismissed');
+    await toast.getByRole('button', { name: 'Undo' }).click();
+    await expect(card(ids[0]!)).toBeVisible();
+
+    // Dismissed for good: still gone after a reload.
+    await swipe(ids[0]!, -190);
+    await expect(card(ids[0]!)).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
+    await expect(page.getByTestId('restore-cards')).toBeVisible();
+    await expect(card(ids[0]!)).toHaveCount(0);
+    await expect(card(ids[1]!)).toBeVisible();
+    await page.getByTestId('restore-cards').click();
+    await expect(card(ids[0]!)).toBeVisible();
+
+    // A really far swipe: the cue says "Dismiss all", and every card that isn't pinned goes.
+    await swipe(ids[1]!, -340, true);
+    await expect(card(ids[1]!).locator('.tc-cue-all')).toBeVisible();
+    await snap(page, '5y-swipe-dismiss-all');
+    await page.mouse.up();
+    await expect(card(ids[0]!)).toHaveCount(0);
+    await expect(card(ids[1]!)).toHaveCount(0);
+    await expect(card(pinnedId)).toBeVisible();
+    await expect(toast).toContainText('2 cards dismissed');
+    await toast.getByRole('button', { name: 'Undo' }).click();
+    await expect(page.getByTestId('today-card')).toHaveCount(3);
+
+    // And it sticks.
+    await swipe(ids[0]!, 340);
+    await expect(page.getByTestId('today-card')).toHaveCount(1);
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
+    await expect(page.getByTestId('today-card')).toHaveCount(1);
+    await expect(card(pinnedId)).toBeVisible();
+    await expect(page.getByTestId('restore-cards')).toContainText('2 dismissed');
+  } finally {
+    // Leave the demo account as we found it: nothing dismissed, nothing pinned.
+    await page.clock.setFixedTime(new Date(Date.UTC(year + 1, 0, 3, 12)));
+    await page.goto('/');
+    if (await page.getByTestId('restore-cards').isVisible()) {
+      await page.getByTestId('restore-cards').click();
+    }
+    const unpin = card(pinnedId).getByRole('button', { name: 'Unpin this card' });
+    if (await unpin.isVisible()) await unpin.click();
+    await expect(page.getByTestId('restore-cards')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Unpin this card' })).toHaveCount(0);
+  }
+});
