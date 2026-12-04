@@ -8,7 +8,7 @@ repository variable; with `gauntlet`:
 | `gauntlet`               | Gauntlet API + web app (the address people use)            | yes                  | 512 MB, always on          |
 | `gauntlet-sparky`        | SparkyFitness website; proxies `/api` to the server        | yes                  | 256 MB, sleeps when idle   |
 | `gauntlet-sparky-garmin` | Garmin Connect service for SparkyFitness (see `../garmin`) | no (private network) | 256 MB                     |
-| `gauntlet-sparky-api`    | SparkyFitness server (pinned `v1.7.3`)                     | no (private network) | 512 MB + swap, 1 GB volume |
+| `gauntlet-sparky-api`    | SparkyFitness server (pinned `v1.13.2`)                     | no (private network) | 512 MB + swap, 1 GB volume |
 | `gauntlet-db`            | Postgres 18: databases `gauntlet` + `sparkyfitness_db`     | no (private network) | 512 MB, 3 GB volume        |
 
 Gauntlet talks to SparkyFitness over Fly's private network. Phones and browsers use the public
