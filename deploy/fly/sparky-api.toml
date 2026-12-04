@@ -5,7 +5,7 @@ primary_region = 'iad'
 swap_size_mb = 512
 
 [build]
-  image = 'codewithcj/sparkyfitness_server:v1.7.3'
+  image = 'codewithcj/sparkyfitness_server:v1.13.2'
 
 [env]
   NODE_ENV = 'production'

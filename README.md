@@ -264,7 +264,7 @@ challenge, Trends and Data sources. That data led to the workout clean-up rules 
 `packages/sparky/src/merge.ts`, which drop stuck sessions over 6 hours and duplicates written by two
 apps, and cap sleep at time in bed.
 
-Verified against the bundled SparkyFitness (v1.7.3, real container): creating an account through
+Verified against the bundled SparkyFitness (v1.13.2, real container): creating an account through
 Gauntlet, password sign-in, pushing Health Connect-style records and reading them back on Today.
 The new metrics were checked the same way: food, water, goals, a fast and a squat session with a
 warm-up logged in the real container come out as calorie/macro/water adherence, hours fasted, volume

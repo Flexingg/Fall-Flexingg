@@ -23,7 +23,7 @@ services:
       retries: 20
 
   sparky-api:
-    image: codewithcj/sparkyfitness_server:${SPARKY_VERSION:-v1.7.3}
+    image: codewithcj/sparkyfitness_server:${SPARKY_VERSION:-v1.13.2}
     restart: unless-stopped
     depends_on:
       db:
@@ -59,8 +59,8 @@ services:
     build:
       context: ./garmin
       args:
-        SPARKY_VERSION: ${SPARKY_VERSION:-v1.7.3}
-    image: gauntlet-sparky-garmin:${SPARKY_VERSION:-v1.7.3}
+        SPARKY_VERSION: ${SPARKY_VERSION:-v1.13.2}
+    image: gauntlet-sparky-garmin:${SPARKY_VERSION:-v1.13.2}
     restart: unless-stopped
     environment:
       GARMIN_SERVICE_PORT: 8000
@@ -71,10 +71,10 @@ services:
     build:
       context: ./sparky-web
       args:
-        SPARKY_VERSION: ${SPARKY_VERSION:-v1.7.3}
+        SPARKY_VERSION: ${SPARKY_VERSION:-v1.13.2}
         # App sign-in returns (Strava, Fitbit, ...) are handed on to Gauntlet.
         GAUNTLET_URL: ${PUBLIC_WEB_URL:-http://localhost:8080}
-    image: gauntlet-sparky-web:${SPARKY_VERSION:-v1.7.3}
+    image: gauntlet-sparky-web:${SPARKY_VERSION:-v1.13.2}
     restart: unless-stopped
     depends_on: [sparky-api]
     environment:
