@@ -7,6 +7,9 @@ import { isNative } from '../platform';
 export const COR925_APP_KEY = 'gauntlet' as const;
 /** Registered Android app ID in Firebase project `cor-1-9-25` for `com.cor925.gauntlet`. */
 export const COR925_ANDROID_APP_ID = '1:83345790157:android:484c1452102eebf0208584' as const;
+/** Shared OAuth Web Client ID for `cor-1-9-25` (used by Android Credential Manager). */
+export const COR925_WEB_CLIENT_ID =
+  '83345790157-6ogmjulner6bk7g85mu2q0h96h69fg4f.apps.googleusercontent.com' as const;
 
 export const COR925_URLS = {
   home: 'https://cor925.com',

@@ -79,6 +79,10 @@ dependencies {
     implementation "com.google.android.gms:play-services-wearable:$playServicesWearableVersion"
     // Background polling for phone notifications (notify/PollWorker).
     implementation "androidx.work:work-runtime:2.9.1"
+    // Native Sign in with Google via Credential Manager (auth/GoogleAuthPlugin, Cor925 store build).
+    implementation "androidx.credentials:credentials:1.3.0"
+    implementation "androidx.credentials:credentials-play-services-auth:1.3.0"
+    implementation "com.google.android.libraries.identity.googleid:googleid:1.1.1"
     // WorkManager's Worker exposes Guava's ListenableFuture but doesn't bring it in itself.
     implementation "com.google.guava:guava:$guavaVersion"
     testImplementation "junit:junit:$junitVersion"

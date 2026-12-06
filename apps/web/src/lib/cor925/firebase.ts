@@ -2,12 +2,14 @@
  * Lazy Firebase App / Auth / Firestore initialization for the Cor925 store build.
  * Never initialized in the self-hosted SparkyFitness flavor.
  */
+import { registerPlugin } from '@capacitor/core';
 import { initializeApp, getApps, type FirebaseApp } from 'firebase/app';
 import {
   GoogleAuthProvider,
   OAuthProvider,
   connectAuthEmulator,
   getAuth,
+  signInWithCredential,
   signInWithPopup,
   signOut,
   type Auth,
@@ -23,7 +25,18 @@ import {
   updateDoc,
   type Firestore,
 } from 'firebase/firestore';
-import { COR925_APP_KEY, COR925_FIREBASE_CONFIG, COR925_USE_EMULATORS } from './config';
+import { isNative, platform } from '../platform';
+import {
+  COR925_APP_KEY,
+  COR925_FIREBASE_CONFIG,
+  COR925_USE_EMULATORS,
+  COR925_WEB_CLIENT_ID,
+} from './config';
+
+interface GoogleAuthNative {
+  signIn(opts: { webClientId: string }): Promise<{ idToken: string }>;
+}
+const GoogleAuth = registerPlugin<GoogleAuthNative>('GoogleAuth');
 
 let appInstance: FirebaseApp | null = null;
 let authInstance: Auth | null = null;
@@ -71,10 +84,19 @@ export async function touchCor925UserProfile(db: Firestore, user: User): Promise
 
 export async function signInWithGoogleCor925(): Promise<User> {
   const { auth, db } = getCor925Firebase();
-  const provider = new GoogleAuthProvider();
-  const res = await signInWithPopup(auth, provider);
-  await touchCor925UserProfile(db, res.user);
-  return res.user;
+  let user: User;
+  if (isNative && platform === 'android') {
+    const { idToken } = await GoogleAuth.signIn({ webClientId: COR925_WEB_CLIENT_ID });
+    const cred = GoogleAuthProvider.credential(idToken);
+    const res = await signInWithCredential(auth, cred);
+    user = res.user;
+  } else {
+    const provider = new GoogleAuthProvider();
+    const res = await signInWithPopup(auth, provider);
+    user = res.user;
+  }
+  await touchCor925UserProfile(db, user);
+  return user;
 }
 
 /** Sign in with Apple (required alongside Google Sign-In on iOS App Store). */
