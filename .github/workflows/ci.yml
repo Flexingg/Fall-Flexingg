@@ -86,22 +86,70 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Build web assets for Android
         run: pnpm --filter @gauntlet/web cap:sync
-      - name: Build debug APK
+      - name: Build Sparky debug APK
         working-directory: apps/web/android
         env:
           GAUNTLET_VERSION_CODE: ${{ github.run_number }}
           GAUNTLET_VERSION_NAME: 0.1.${{ github.run_number }}
-        run: ./gradlew :app:assembleDebug :wear:assembleDebug --no-daemon
+        run: ./gradlew :app:assembleSparkyDebug :wear:assembleSparkyDebug --no-daemon
       - uses: actions/upload-artifact@v4
         continue-on-error: true
         with:
           name: gauntlet-android-debug
-          path: apps/web/android/app/build/outputs/apk/debug/*.apk
+          path: apps/web/android/app/build/outputs/apk/sparky/debug/*.apk
       - uses: actions/upload-artifact@v4
         continue-on-error: true
         with:
           name: gauntlet-wear-debug
-          path: apps/web/android/wear/build/outputs/apk/debug/*.apk
+          path: apps/web/android/wear/build/outputs/apk/sparky/debug/*.apk
+
+  android-play:
+    name: Android Play Store preview (Cor925)
+    needs: test
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: ./.github/actions/setup-android-sdk
+      - run: pnpm install --frozen-lockfile
+      - name: Build Cor925 store web assets for Android
+        run: pnpm --filter @gauntlet/web cap:sync:play
+      - name: Build Play debug APK
+        working-directory: apps/web/android
+        env:
+          GAUNTLET_VERSION_CODE: ${{ github.run_number }}
+          GAUNTLET_VERSION_NAME: 0.1.${{ github.run_number }}
+        run: ./gradlew :app:assemblePlayDebug :wear:assemblePlayDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gauntlet-play-debug
+          path: apps/web/android/app/build/outputs/apk/play/debug/*.apk
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: gauntlet-wear-play-debug
+          path: apps/web/android/wear/build/outputs/apk/play/debug/*.apk
+      - name: Upload Play preview APK to GitHub Pre-Release
+        if: github.event_name == 'push' && github.ref_name == 'ccr-f457f725-kjkh3l'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp apps/web/android/app/build/outputs/apk/play/debug/app-play-debug.apk gauntlet-play-preview.apk
+          if gh release view play-preview-v0.1.0 >/dev/null 2>&1; then
+            gh release upload play-preview-v0.1.0 gauntlet-play-preview.apk --clobber
+          else
+            gh release create play-preview-v0.1.0 gauntlet-play-preview.apk --prerelease --title "Gauntlet Cor925 Play Preview (v0.1.0)"
+          fi
 
   stack:
     name: Whole backend (real SparkyFitness)
