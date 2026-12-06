@@ -19,6 +19,18 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    flavorDimensions "distribution"
+    productFlavors {
+        play {
+            dimension "distribution"
+            applicationId "com.cor925.gauntlet"
+            manifestPlaceholders = [appLinkHost: "gauntlet.cor925.com"]
+        }
+        sparky {
+            dimension "distribution"
+            applicationId "cc.randalls.gauntlet"
+        }
+    }
     // Release signing comes from the environment (GitHub Actions secrets); without it,
     // release builds are left unsigned and debug builds use the debug key.
     def keystorePath = System.getenv("GAUNTLET_KEYSTORE_PATH")

@@ -1,0 +1,46 @@
+/**
+ * Cor925 shared Firebase project configuration (cor-1-9-25).
+ * Public client identifiers only; access is enforced by `Flexingg/cor925/firestore.rules`.
+ */
+export const COR925_APP_KEY = 'gauntlet' as const;
+
+export const COR925_URLS = {
+  home: 'https://cor925.com',
+  privacy: 'https://cor925.com/privacy',
+  deleteAccount: 'https://cor925.com/delete-account',
+  friendInvite: (code: string) => `https://gauntlet.cor925.com/f/${code}`,
+  challengeInvite: (code: string) => `https://gauntlet.cor925.com/c/${code}`,
+} as const;
+
+export const COR925_USE_EMULATORS =
+  import.meta.env.VITE_COR925_EMULATORS === '1' ||
+  (typeof location !== 'undefined' &&
+    (location.hostname === 'localhost' || location.hostname === '127.0.0.1') &&
+    import.meta.env.VITE_COR925_PROD !== '1');
+
+export const COR925_FIREBASE_CONFIG = COR925_USE_EMULATORS
+  ? {
+      apiKey: 'demo-key',
+      authDomain: 'demo-cor925.firebaseapp.com',
+      projectId: 'demo-cor925',
+      appId: 'demo-app',
+    }
+  : {
+      apiKey: 'AIzaSyAZqVUcxHsqI192R7_23dKylAbgLL7XG-s',
+      authDomain: 'cor925.com',
+      projectId: 'cor-1-9-25',
+      appId: '1:83345790157:web:afccaa383275198c208584',
+    };
+
+/** Unambiguous 8-char alphabet matching Word's friend codes (no 0/O/1/I/L). */
+const CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+
+export function randomCode(len = 8): string {
+  const bytes = new Uint8Array(len);
+  crypto.getRandomValues(bytes);
+  let out = '';
+  for (let i = 0; i < len; i++) {
+    out += CODE_ALPHABET[(bytes[i] ?? 0) % CODE_ALPHABET.length];
+  }
+  return out;
+}

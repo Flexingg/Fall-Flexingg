@@ -10,7 +10,7 @@ import { Avatar, ErrorBox, Header, Screen, toast, Toggle } from '../components/u
 import { del, patch } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { loadVibration, setVibration } from '../lib/haptics';
-import { isNative } from '../lib/platform';
+import { IS_STORE_BUILD, isNative } from '../lib/platform';
 import { fmtDate, fmtNum } from '../lib/format';
 import { LegalLinks } from '../components/LegalLinks';
 import { useAndroidRelease } from '../lib/queries';
@@ -27,7 +27,7 @@ export function MePage() {
   const [handle, setHandle] = useState(user?.handle ?? '');
   useEffect(() => setHandle(user?.handle ?? ''), [user?.handle]);
   const [error, setError] = useState<unknown>(null);
-  const android = useAndroidRelease(!isNative);
+  const android = useAndroidRelease(!isNative && !IS_STORE_BUILD);
   const [vibration, setVibrationOn] = useState(true);
   useEffect(() => {
     if (isNative) void loadVibration().then(setVibrationOn);
@@ -114,47 +114,51 @@ export function MePage() {
             <span>Shown to friends</span>
           </label>
 
-          <div className="lbl">Profile</div>
-          <div className="card stack" style={{ gap: 10 }}>
-            <div className="row">
-              <div className="grow">
-                <div style={{ fontWeight: 700 }}>Public profile</div>
-                <small className="muted">
-                  {user.visibility === 'public'
-                    ? 'Anyone on this server can find you and see your name and challenge record.'
-                    : 'Only friends and people in your challenges can see you.'}
-                </small>
+          {!IS_STORE_BUILD && (
+            <>
+              <div className="lbl">Profile</div>
+              <div className="card stack" style={{ gap: 10 }}>
+                <div className="row">
+                  <div className="grow">
+                    <div style={{ fontWeight: 700 }}>Public profile</div>
+                    <small className="muted">
+                      {user.visibility === 'public'
+                        ? 'Anyone on this server can find you and see your name and challenge record.'
+                        : 'Only friends and people in your challenges can see you.'}
+                    </small>
+                  </div>
+                  <Toggle
+                    checked={user.visibility === 'public'}
+                    onChange={(on) =>
+                      save(
+                        { visibility: on ? 'public' : 'private' },
+                        on ? "You're public" : "You're private",
+                      )
+                    }
+                    label="Public profile"
+                  />
+                </div>
+                <p className="muted" style={{ fontSize: 12, lineHeight: 1.5 }}>
+                  Going public lets people search for you by name and lets you join public challenges
+                  from Discover. Your email and health data are never shown.
+                </p>
+                {user.visibility === 'public' && (
+                  <label className="input">
+                    <input
+                      value={handle}
+                      onChange={(e) => setHandle(e.target.value)}
+                      onBlur={saveHandle}
+                      placeholder="@handle"
+                      maxLength={21}
+                      autoCapitalize="none"
+                      aria-label="Handle"
+                    />
+                    <span>Optional, for search</span>
+                  </label>
+                )}
               </div>
-              <Toggle
-                checked={user.visibility === 'public'}
-                onChange={(on) =>
-                  save(
-                    { visibility: on ? 'public' : 'private' },
-                    on ? "You're public" : "You're private",
-                  )
-                }
-                label="Public profile"
-              />
-            </div>
-            <p className="muted" style={{ fontSize: 12, lineHeight: 1.5 }}>
-              Going public lets people search for you by name and lets you join public challenges
-              from Discover. Your email and health data are never shown.
-            </p>
-            {user.visibility === 'public' && (
-              <label className="input">
-                <input
-                  value={handle}
-                  onChange={(e) => setHandle(e.target.value)}
-                  onBlur={saveHandle}
-                  placeholder="@handle"
-                  maxLength={21}
-                  autoCapitalize="none"
-                  aria-label="Handle"
-                />
-                <span>Optional, for search</span>
-              </label>
-            )}
-          </div>
+            </>
+          )}
         </>
       )}
 
@@ -187,7 +191,7 @@ export function MePage() {
           <div className="grow t">Data sources & privacy</div>
           <Icon name="chevron" size={18} />
         </Link>
-        {user.isAdmin && !direct && (
+        {user.isAdmin && !direct && !IS_STORE_BUILD && (
           <Link to="/admin" className="item">
             <Icon name="pulse" size={20} />
             <div className="grow t">Server admin</div>

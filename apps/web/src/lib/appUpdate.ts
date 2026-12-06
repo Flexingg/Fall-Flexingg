@@ -6,7 +6,7 @@ import { App as CapApp } from '@capacitor/app';
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import type { AndroidRelease } from '@gauntlet/shared';
 import { getApiBase } from './api';
-import { DEFAULT_SERVER_URL, isNative, platform } from './platform';
+import { DEFAULT_SERVER_URL, IS_STORE_BUILD, isNative, platform } from './platform';
 
 interface AppUpdaterPlugin {
   canInstall(): Promise<{ allowed: boolean }>;
@@ -22,7 +22,7 @@ const AppUpdater = registerPlugin<AppUpdaterPlugin>('AppUpdater');
 /** An Android phone using the web app in a browser (not the installed app). */
 export const isAndroidBrowser =
   !isNative && typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent);
-export const canSelfUpdate = isNative && platform === 'android';
+export const canSelfUpdate = !IS_STORE_BUILD && isNative && platform === 'android';
 
 /**
  * Compare release versions like "v0.9.1" and "0.8.0": positive when a is newer. Anything that isn't

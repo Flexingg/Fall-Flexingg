@@ -70,7 +70,48 @@ export const ACCESS_GROUPS: AccessGroup[] = [
   { title: 'Mind', items: [{ type: 'mindfulness', label: 'Mindfulness' }] },
 ];
 
-/** Every type we request read access for. */
+/**
+ * Trimmed permission list for the Play Store / App Store Cor925 build: ONLY the 12 types that
+ * back visible Gauntlet metrics (Activity, Heart, Sleep, Body, Nutrition). Clinical/medical
+ * vitals (BP, blood glucose, SpO2, respiratory rate, temperature) are intentionally excluded so
+ * Play Console Health Connect and App Store HealthKit reviews pass cleanly.
+ */
+export const STORE_ACCESS_GROUPS: AccessGroup[] = [
+  {
+    title: 'Activity',
+    items: [
+      { type: 'steps', label: 'Steps' },
+      { type: 'distance', label: 'Distance' },
+      { type: 'flightsClimbed', label: 'Floors climbed' },
+      { type: 'calories', label: 'Active calories' },
+      { type: 'workouts', label: 'Workouts' },
+    ],
+  },
+  {
+    title: 'Heart',
+    items: [
+      { type: 'restingHeartRate', label: 'Resting heart rate' },
+      { type: 'heartRateVariability', label: 'Heart rate variability' },
+      { type: 'vo2Max', label: 'VO2 max' },
+    ],
+  },
+  { title: 'Sleep', items: [{ type: 'sleep', label: 'Sleep' }] },
+  {
+    title: 'Body & Nutrition',
+    items: [
+      { type: 'weight', label: 'Weight' },
+      { type: 'dietaryWater', label: 'Water' },
+      { type: 'dietaryEnergyConsumed', label: 'Food calories' },
+    ],
+  },
+];
+
+/** Trimmed read types for the Google Play / Apple App Store Cor925 build. */
+export const STORE_READ_TYPES: HealthDataType[] = STORE_ACCESS_GROUPS.flatMap((g) =>
+  g.items.map((i) => i.type),
+);
+
+/** Every type we request read access for (self-hosted SparkyFitness build). */
 export const READ_TYPES: HealthDataType[] = ACCESS_GROUPS.flatMap((g) =>
   g.items.map((i) => i.type),
 );
@@ -85,18 +126,24 @@ export interface AccessRow {
 }
 
 /** The groups with each type marked allowed or not, given what Health Connect says is allowed. */
-export function accessRows(allowed: readonly string[]): { title: string; rows: AccessRow[] }[] {
+export function accessRows(
+  allowed: readonly string[],
+  groups: readonly AccessGroup[] = ACCESS_GROUPS,
+): { title: string; rows: AccessRow[] }[] {
   const ok = new Set(allowed);
-  return ACCESS_GROUPS.map((g) => ({
+  return groups.map((g) => ({
     title: g.title,
     rows: g.items.map((i) => ({ ...i, allowed: ok.has(i.type) })),
   }));
 }
 
 /** "12 of 22 allowed" style summary. */
-export function accessSummary(allowed: readonly string[]): { allowed: number; total: number } {
+export function accessSummary(
+  allowed: readonly string[],
+  types: readonly HealthDataType[] = READ_TYPES,
+): { allowed: number; total: number } {
   const ok = new Set(allowed);
-  return { allowed: READ_TYPES.filter((t) => ok.has(t)).length, total: READ_TYPES.length };
+  return { allowed: types.filter((t) => ok.has(t)).length, total: types.length };
 }
 
 // --------------------------------------------------------------- sync window

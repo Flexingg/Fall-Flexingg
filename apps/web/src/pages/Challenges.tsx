@@ -6,17 +6,28 @@ import { Icon } from '../components/Icon';
 import { Empty, ErrorBox, Header, Screen, Seg } from '../components/ui';
 import { SkeletonList } from '../components/Skeleton';
 import { daysLeftText, fmt, fmtSolo } from '../lib/format';
+import { IS_STORE_BUILD } from '../lib/platform';
 import { useChallenges, useDiscover } from '../lib/queries';
 
 export function ChallengesPage() {
   const q = useChallenges();
   const [tab, setTab] = useState<'live' | 'discover' | 'done'>('live');
-  const discover = useDiscover(tab === 'discover');
+  const discover = useDiscover(!IS_STORE_BUILD && tab === 'discover');
   const list = (q.data ?? []).filter((c) =>
     tab === 'live' ? c.status !== 'completed' : c.status === 'completed',
   );
   const invites = list.filter((c) => c.myState === 'invited');
   const mine = list.filter((c) => c.myState === 'joined');
+  const tabOptions: { value: 'live' | 'discover' | 'done'; label: string }[] = IS_STORE_BUILD
+    ? [
+        { value: 'live', label: 'Mine' },
+        { value: 'done', label: 'Finished' },
+      ]
+    : [
+        { value: 'live', label: 'Mine' },
+        { value: 'discover', label: 'Discover' },
+        { value: 'done', label: 'Finished' },
+      ];
 
   return (
     <Screen>
@@ -33,18 +44,9 @@ export function ChallengesPage() {
           </Link>
         }
       />
-      <Seg
-        label="Show"
-        value={tab}
-        onChange={setTab}
-        options={[
-          { value: 'live', label: 'Mine' },
-          { value: 'discover', label: 'Discover' },
-          { value: 'done', label: 'Finished' },
-        ]}
-      />
+      <Seg label="Show" value={tab} onChange={setTab} options={tabOptions} />
       <div style={{ height: 14 }} />
-      {tab === 'discover' ? (
+      {!IS_STORE_BUILD && tab === 'discover' ? (
         <Discover q={discover} />
       ) : (
         <>
