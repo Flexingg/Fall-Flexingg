@@ -15,6 +15,7 @@ import { ToastHost } from './components/ui';
 import { useAuth } from './lib/auth';
 import { useDisplay } from './lib/display';
 import { syncHealthConnectIfDue } from './lib/health';
+import { syncLocalHealthConnect } from './lib/cor925/storeSession';
 import { invalidateSyncedData } from './lib/syncedData';
 import { IS_STORE_BUILD, isNative } from './lib/platform';
 import { useWallpaper } from './lib/queries';
@@ -206,9 +207,13 @@ function NativeBridge() {
   useEffect(() => {
     if (!isNative || status !== 'signedIn' || !user?.settings.healthConnectSync) return;
     const run = () =>
-      syncHealthConnectIfDue()
-        .then((sent) => (sent ? invalidateSyncedData(qc) : undefined))
-        .catch(() => undefined);
+      IS_STORE_BUILD
+        ? syncLocalHealthConnect(14)
+            .then((r) => (r.synced ? invalidateSyncedData(qc) : undefined))
+            .catch(() => undefined)
+        : syncHealthConnectIfDue()
+            .then((sent) => (sent ? invalidateSyncedData(qc) : undefined))
+            .catch(() => undefined);
     run();
     const sub = CapApp.addListener('resume', run);
     return () => {

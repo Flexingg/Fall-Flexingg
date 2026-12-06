@@ -122,6 +122,7 @@ export async function api<T>(
   path: string,
   init: RequestInit & { json?: unknown } = {},
 ): Promise<T> {
+  if (import.meta.env.VITE_STORE_BUILD === '1') throw offlineError();
   if (!accessToken) await refreshOutcome();
   const sentWith = tokenVersion;
   let res = await raw(path, init);

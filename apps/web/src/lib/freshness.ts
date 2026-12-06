@@ -10,8 +10,9 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { App as CapApp } from '@capacitor/app';
 import { useAuth } from './auth';
+import { cor925State, syncLocalHealthConnect } from './cor925/storeSession';
 import { syncHealthConnect } from './health';
-import { isNative } from './platform';
+import { IS_STORE_BUILD, isNative } from './platform';
 import { syncNow } from './session';
 import { toast } from '../components/ui';
 import { invalidateSyncedData } from './syncedData';
@@ -47,6 +48,25 @@ export async function syncEverything(
   if (!syncing) {
     setBusy(true);
     syncing = (async () => {
+      if (IS_STORE_BUILD) {
+        let healthConnectFailed = false;
+        let changed = 0;
+        if (isNative && opts.healthConnect) {
+          try {
+            const res = await syncLocalHealthConnect(14);
+            changed += res.synced;
+          } catch {
+            healthConnectFailed = true;
+          }
+        }
+        if (cor925State.backend) {
+          changed += await cor925State.backend.syncSalt(30).catch(() => 0);
+          await cor925State.backend.publishActiveChallenges().catch(() => undefined);
+        }
+        await invalidateSyncedData(qc);
+        return { ok: true, changed, pulling: [], healthConnectFailed };
+      }
+
       // Health Connect first, so the re-read below already includes it.
       let healthConnectFailed = false;
       if (isNative && opts.healthConnect)

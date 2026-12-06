@@ -170,6 +170,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     })();
 
     const off = onSignedOut(() => {
+      if (IS_STORE_BUILD) return;
       setUser(null);
       setMode(null);
       setStatus('signedOut');

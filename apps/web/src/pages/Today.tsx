@@ -22,15 +22,17 @@ const FASTING = new Set<string>(['fast_hours', 'fasts_completed']);
 export function TodayPage() {
   const { user, mode } = useAuth();
   const direct = mode === 'direct';
+  const cor925 = mode === 'cor925';
+  const noServer = direct || cor925;
   const today = useToday();
   const feed = useFeed();
-  const challenges = useChallenges(!direct);
+  const challenges = useChallenges(!noServer);
   const inFastingChallenge =
-    !direct &&
+    !noServer &&
     !!challenges.data?.some(
       (c) => c.status === 'active' && c.myState === 'joined' && FASTING.has(c.metric),
     );
-  const unread = useUnreadCount(!direct);
+  const unread = useUnreadCount(!noServer);
   const unreadCount = unread.data?.count ?? 0;
   const { busy: syncing, sync } = useSyncNow();
 
@@ -40,7 +42,7 @@ export function TodayPage() {
       <div className="hd">
         <h1>Today</h1>
         <div className="hd-actions">
-          {!direct && (
+          {!noServer && (
             <Link
               to="/notifications"
               className="bell-btn"
@@ -54,7 +56,7 @@ export function TodayPage() {
               )}
             </Link>
           )}
-          {!direct && <LevelPill />}
+          {!noServer && <LevelPill />}
           <Link to="/me" aria-label="Profile">
             {user && <Avatar user={user} size={36} me />}
           </Link>
@@ -88,6 +90,16 @@ export function TodayPage() {
               <b>Connect a Gauntlet server</b>
             </div>
           </Link>
+        ) : cor925 ? (
+          <Link to="/challenges" className="hero calm">
+            <div className="badge">
+              <Icon name="trophy" />
+            </div>
+            <div className="grow">
+              <small>Private challenges</small>
+              <b>Open your challenges</b>
+            </div>
+          </Link>
         ) : today.data?.featured ? (
           <ChallengeHero c={today.data.featured} />
         ) : today.isSuccess && today.data.hasSources ? (
@@ -103,12 +115,12 @@ export function TodayPage() {
         ) : null}
       </div>
 
-      {!direct && <TodayCards />}
+      {!noServer && <TodayCards />}
 
       {inFastingChallenge && <FastCard />}
 
       <div className="lbl">
-        <span>{direct ? 'Today' : 'Recent from your crew'}</span>
+        <span>{noServer ? 'Today' : 'Recent from your crew'}</span>
         <button
           onClick={() => void sync()}
           disabled={syncing}
@@ -120,7 +132,7 @@ export function TodayPage() {
           {syncing ? 'Syncing…' : `Synced ${timeAgo(today.data?.lastSyncedAt)}`}
         </button>
       </div>
-      {direct ? (
+      {noServer ? (
         <div className="list">
           {m.map((x) => (
             <div key={x.key} className="item" style={{ minHeight: 52 }}>
