@@ -124,19 +124,22 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Build Cor925 store web assets for Android
         run: pnpm --filter @gauntlet/web cap:sync:play
+      - name: Prepare signing key
+        if: env.RAW_KEYSTORE_B64 != ''
+        env:
+          RAW_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          RAW_STORE_PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          RAW_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          RAW_KEY_PW: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          TARGET: ${{ runner.temp }}/gauntlet.jks
+        run: scripts/prepare-signing.sh
       - name: Build signed Play preview APK
         working-directory: apps/web/android
         env:
           GAUNTLET_VERSION_CODE: ${{ github.run_number }}
           GAUNTLET_VERSION_NAME: 0.1.${{ github.run_number }}
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          GAUNTLET_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          GAUNTLET_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          GAUNTLET_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
-            export GAUNTLET_KEYSTORE_PATH="$RUNNER_TEMP/release.jks"
+          if [ -n "${GAUNTLET_KEYSTORE_PATH:-}" ]; then
             ./gradlew :app:assemblePlayRelease :wear:assemblePlayRelease --no-daemon
             cp app/build/outputs/apk/play/release/app-play-release.apk "$RUNNER_TEMP/gauntlet-play-preview.apk"
           else
