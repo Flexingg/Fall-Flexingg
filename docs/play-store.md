@@ -18,7 +18,7 @@ cd apps/web/android
 ```
 
 ### Firebase Setup (`cor-1-9-25`)
-1. Firebase Console → **cor-1-9-25** → Project settings → Your apps → **Add app → Android**, package `com.cor925.gauntlet`, nickname "Gauntlet".
+1. Firebase Console → **cor-1-9-25** → Project settings → Your apps → Android app `com.cor925.gauntlet` (registered: `1:83345790157:android:484c1452102eebf0208584`).
 2. Add SHA-1 and SHA-256 fingerprints for:
    - Debug keystore (for local testing)
    - Upload keystore (`GAUNTLET_KEYSTORE_PATH`)

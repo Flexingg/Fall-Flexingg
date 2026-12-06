@@ -2,7 +2,11 @@
  * Cor925 shared Firebase project configuration (cor-1-9-25).
  * Public client identifiers only; access is enforced by `Flexingg/cor925/firestore.rules`.
  */
+import { isNative } from '../platform';
+
 export const COR925_APP_KEY = 'gauntlet' as const;
+/** Registered Android app ID in Firebase project `cor-1-9-25` for `com.cor925.gauntlet`. */
+export const COR925_ANDROID_APP_ID = '1:83345790157:android:484c1452102eebf0208584' as const;
 
 export const COR925_URLS = {
   home: 'https://cor925.com',
@@ -12,9 +16,15 @@ export const COR925_URLS = {
   challengeInvite: (code: string) => `https://gauntlet.cor925.com/c/${code}`,
 } as const;
 
+/**
+ * Only talk to local Firebase emulators when explicitly requested (`VITE_COR925_EMULATORS=1`)
+ * or during desktop browser dev. Never on native Capacitor (where WebView serves from `https://localhost`).
+ */
 export const COR925_USE_EMULATORS =
   import.meta.env.VITE_COR925_EMULATORS === '1' ||
-  (typeof location !== 'undefined' &&
+  (!isNative &&
+    import.meta.env.DEV &&
+    typeof location !== 'undefined' &&
     (location.hostname === 'localhost' || location.hostname === '127.0.0.1') &&
     import.meta.env.VITE_COR925_PROD !== '1');
 
