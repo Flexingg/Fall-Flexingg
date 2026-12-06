@@ -10,8 +10,9 @@ const config: CapacitorConfig = {
     allowMixedContent: false,
   },
   plugins: {
-    // Native HTTP bypasses CORS, so direct mode can call SparkyFitness without any server-side change.
-    CapacitorHttp: { enabled: true },
+    // Native HTTP bypasses CORS for self-hosted SparkyFitness direct mode, but its patched
+    // fetch/XHR breaks Firebase Firestore's streaming connection in Android WebView.
+    CapacitorHttp: { enabled: process.env.VITE_STORE_BUILD !== '1' },
     // Back is handled by our own PredictiveBackPlugin (so Android can animate it); the App plugin's
     // always-on callback would swallow every back press.
     App: { disableBackButtonHandler: true },

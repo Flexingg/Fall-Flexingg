@@ -14,7 +14,7 @@
     "e2e": "playwright test",
     "cap:sync": "vite build --mode native && cap sync android",
     "build:store": "VITE_STORE_BUILD=1 tsc --noEmit && VITE_STORE_BUILD=1 vite build --mode native",
-    "cap:sync:play": "pnpm run build:store && cap sync android",
+    "cap:sync:play": "pnpm run build:store && VITE_STORE_BUILD=1 cap sync android",
     "android:open": "cap open android"
   },
   "dependencies": {

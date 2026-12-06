@@ -20,6 +20,7 @@ import {
   doc,
   getDoc,
   getFirestore,
+  initializeFirestore,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -46,7 +47,9 @@ export function getCor925Firebase(): { app: FirebaseApp; auth: Auth; db: Firesto
   if (!appInstance) {
     appInstance = getApps()[0] ?? initializeApp(COR925_FIREBASE_CONFIG);
     authInstance = getAuth(appInstance);
-    dbInstance = getFirestore(appInstance);
+    dbInstance = isNative
+      ? initializeFirestore(appInstance, { experimentalForceLongPolling: true })
+      : getFirestore(appInstance);
     if (COR925_USE_EMULATORS) {
       connectAuthEmulator(authInstance, 'http://127.0.0.1:9099', { disableWarnings: true });
       connectFirestoreEmulator(dbInstance, '127.0.0.1', 8180);
