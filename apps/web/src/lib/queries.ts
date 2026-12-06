@@ -23,6 +23,13 @@ import type {
 import { useQuery } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { ApiError, get } from './api';
+import {
+  localToday,
+  localTrends,
+  localTrendsOverview,
+  localWallpaper,
+} from './cor925/storeSession';
+import { IS_STORE_BUILD } from './platform';
 import { connections, garmin, session } from './session';
 import { usePendingUndo } from './undo';
 
@@ -56,12 +63,17 @@ const live = { refetchInterval: 60_000, refetchOnWindowFocus: true };
 /** Lists that change slowly (feed, challenge list, friends): every few minutes and on coming back. */
 const calm = { refetchInterval: 180_000, refetchOnWindowFocus: true };
 
-// In direct mode (Android talking straight to SparkyFitness) these read from the phone; otherwise
-// they ask the Gauntlet server. Switching modes clears the query cache, so the two never mix.
+// In direct mode (Android talking straight to SparkyFitness) or store mode (Cor925 on-device),
+// these read from the phone; otherwise they ask the Gauntlet server.
 export const useToday = (enabled = true) =>
   useQuery({
     queryKey: keys.today,
-    queryFn: () => (session.direct ? session.direct.today() : get<TodayResponse>('/api/me/today')),
+    queryFn: () =>
+      IS_STORE_BUILD
+        ? localToday()
+        : session.direct
+          ? session.direct.today()
+          : get<TodayResponse>('/api/me/today'),
     enabled,
     ...live,
   });
@@ -70,15 +82,19 @@ export const useWallpaper = (enabled = true) =>
   useQuery({
     queryKey: keys.wallpaper,
     queryFn: () =>
-      session.direct ? session.direct.wallpaper() : get<WallpaperResponse>('/api/me/wallpaper'),
+      IS_STORE_BUILD
+        ? localWallpaper()
+        : session.direct
+          ? session.direct.wallpaper()
+          : get<WallpaperResponse>('/api/me/wallpaper'),
     enabled,
     ...calm,
   });
 export const useFeed = () =>
   useQuery({
     queryKey: keys.feed,
-    queryFn: () => get<FeedEvent[]>('/api/feed?limit=20'),
-    enabled: !session.direct,
+    queryFn: () => (IS_STORE_BUILD ? Promise.resolve([]) : get<FeedEvent[]>('/api/feed?limit=20')),
+    enabled: !session.direct && !IS_STORE_BUILD,
     ...calm,
   });
 export const useChallenges = (enabled = true) => {
@@ -160,17 +176,21 @@ export const useTrendsOverview = (range: 'day' | 'week' | 'month') =>
   useQuery({
     queryKey: ['trends-overview', range] as const,
     queryFn: () =>
-      session.direct
-        ? session.direct.trendsOverview(range)
-        : get<TrendsOverview>(`/api/me/trends/overview?range=${range}`),
+      IS_STORE_BUILD
+        ? localTrendsOverview(range)
+        : session.direct
+          ? session.direct.trendsOverview(range)
+          : get<TrendsOverview>(`/api/me/trends/overview?range=${range}`),
   });
 export const useTrends = (range: 'day' | 'week' | 'month', metric: string) =>
   useQuery({
     queryKey: keys.trends(range, metric),
     queryFn: () =>
-      session.direct
-        ? session.direct.trends(range, metric)
-        : get<TrendsResponse>(`/api/me/trends?range=${range}&metric=${encodeURIComponent(metric)}`),
+      IS_STORE_BUILD
+        ? localTrends(range, metric as MetricKey)
+        : session.direct
+          ? session.direct.trends(range, metric)
+          : get<TrendsResponse>(`/api/me/trends?range=${range}&metric=${encodeURIComponent(metric)}`),
   });
 export const useSources = () =>
   useQuery({

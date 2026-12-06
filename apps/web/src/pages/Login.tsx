@@ -3,14 +3,17 @@ import { LegalLinks } from '../components/LegalLinks';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { ErrorBox, Seg } from '../components/ui';
 import { useAuth } from '../lib/auth';
-import { DEFAULT_SERVER_URL, DIRECT_AVAILABLE } from '../lib/platform';
+import { DEFAULT_SERVER_URL, DIRECT_AVAILABLE, IS_STORE_BUILD } from '../lib/platform';
 import { DirectLoginPage } from './DirectLogin';
+import { StoreLoginPage } from './StoreLogin';
 
 /**
  * Signing in normally goes through the Gauntlet server (which ships with its own SparkyFitness).
  * Android can also use an API key straight against any SparkyFitness, under "Advanced".
+ * Store builds (`VITE_STORE_BUILD=1`) use Cor925 Google Sign-In or local-only mode.
  */
 export function LoginPage({ advanced = false }: { advanced?: boolean }) {
+  if (IS_STORE_BUILD) return <StoreLoginPage />;
   if (DIRECT_AVAILABLE && (advanced || !DEFAULT_SERVER_URL)) return <DirectLoginPage />;
   return <ServerLoginPage />;
 }

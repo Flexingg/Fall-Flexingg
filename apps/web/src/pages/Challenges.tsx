@@ -8,8 +8,14 @@ import { SkeletonList } from '../components/Skeleton';
 import { daysLeftText, fmt, fmtSolo } from '../lib/format';
 import { IS_STORE_BUILD } from '../lib/platform';
 import { useChallenges, useDiscover } from '../lib/queries';
+import { Cor925ChallengesPage } from './Cor925Challenges';
 
 export function ChallengesPage() {
+  if (IS_STORE_BUILD) return <Cor925ChallengesPage />;
+  return <ServerChallengesPage />;
+}
+
+function ServerChallengesPage() {
   const q = useChallenges();
   const [tab, setTab] = useState<'live' | 'discover' | 'done'>('live');
   const discover = useDiscover(!IS_STORE_BUILD && tab === 'discover');

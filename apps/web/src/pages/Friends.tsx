@@ -12,9 +12,16 @@ import { timeAgo } from '../lib/format';
 import { useFriends, useUserSearch } from '../lib/queries';
 import { shareLink } from '../lib/share';
 import { QrSheet } from '../components/QrSheet';
+import { IS_STORE_BUILD } from '../lib/platform';
 import { invalidateSyncedData } from '../lib/syncedData';
+import { Cor925FriendsPage } from './Cor925Friends';
 
 export function FriendsPage() {
+  if (IS_STORE_BUILD) return <Cor925FriendsPage />;
+  return <ServerFriendsPage />;
+}
+
+function ServerFriendsPage() {
   const q = useFriends();
   const qc = useQueryClient();
   const { user } = useAuth();

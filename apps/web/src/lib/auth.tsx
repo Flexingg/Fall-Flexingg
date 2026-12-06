@@ -23,7 +23,7 @@ import {
 import { DirectError } from './direct/DirectBackend';
 import { secret } from './direct/secret';
 import { stopNativePushOnSignOut } from './push';
-import { DEFAULT_SERVER_URL, DIRECT_AVAILABLE, isNative } from './platform';
+import { DEFAULT_SERVER_URL, DIRECT_AVAILABLE, IS_STORE_BUILD, isNative, timezone } from './platform';
 import {
   cleanUrl,
   clearStored,
@@ -36,6 +36,16 @@ import {
 import { applyAccountSettings } from './display';
 import { applyAccountTheme } from './theme';
 import { storage } from './storage';
+import { Cor925Backend } from './cor925/Cor925Backend';
+import { getCor925Firebase, signInWithGoogleCor925, signOutCor925 } from './cor925/firebase';
+import {
+  buildLocalMeUser,
+  cor925State,
+  loadCor925Profile,
+  saveCor925Profile,
+  syncLocalHealthConnect,
+  type StoredCor925Profile,
+} from './cor925/storeSession';
 
 type Status = 'loading' | 'signedOut' | 'signedIn';
 
@@ -60,6 +70,10 @@ interface AuthValue {
   /** Sign in as the built-in demo account (sample data, no SparkyFitness needed). */
   loginDemo: () => Promise<LoginResponse>;
   loginDirect: (input: DirectLogin) => Promise<void>;
+  /** Cor925 store build: sign in with Google (Firebase Auth). */
+  loginCor925Google: () => Promise<void>;
+  /** Cor925 store build: continue locally on this device with no account. */
+  loginCor925Local: (displayName?: string) => Promise<void>;
   /** Direct mode only: sign in at a Gauntlet server with the key already on the phone. */
   connectServer: (serverUrl: string) => Promise<void>;
   /** Back to direct mode; the key stays on the phone. */
@@ -93,6 +107,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
 
     (async () => {
+      if (IS_STORE_BUILD) {
+        const profile = await loadCor925Profile();
+        if (!profile) return done('signedOut');
+        cor925State.profile = profile;
+        if (profile.cloud) {
+          const { db } = getCor925Firebase();
+          cor925State.db = db;
+          cor925State.backend = new Cor925Backend(
+            db,
+            {
+              uid: profile.uid,
+              displayName: profile.displayName,
+              photoURL: profile.photoURL,
+              timezone,
+            },
+            storage,
+          );
+        }
+        return done('signedIn', buildLocalMeUser(profile), 'cor925');
+      }
+
       const stored = DIRECT_AVAILABLE ? await loadStored() : null;
       // Installs from before direct mode have a refresh token but no saved mode.
       const legacyServer = isNative && !stored?.mode && !!(await storage.get('gauntlet.refresh'));
@@ -280,8 +315,67 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setMode('direct');
       },
 
+      loginCor925Google: async () => {
+        const fbUser = await signInWithGoogleCor925();
+        const { db } = getCor925Firebase();
+        const profile: StoredCor925Profile = {
+          uid: fbUser.uid,
+          email: fbUser.email ?? '',
+          displayName: fbUser.displayName ?? 'You',
+          photoURL: fbUser.photoURL ?? '',
+          cloud: true,
+        };
+        await saveCor925Profile(profile);
+        await saveStored({ mode: 'cor925', sparkyUrl: null, serverUrl: null });
+        cor925State.db = db;
+        cor925State.backend = new Cor925Backend(
+          db,
+          {
+            uid: profile.uid,
+            displayName: profile.displayName,
+            photoURL: profile.photoURL,
+            timezone,
+          },
+          storage,
+        );
+        qc.clear();
+        setUser(buildLocalMeUser(profile));
+        setMode('cor925');
+        setStatus('signedIn');
+        setNotice(null);
+        // Best-effort initial sync of Health Connect & Salt in background.
+        void syncLocalHealthConnect(14).catch(() => {});
+        void cor925State.backend.syncSalt(30).catch(() => {});
+      },
+
+      loginCor925Local: async (displayName = 'You') => {
+        const profile: StoredCor925Profile = {
+          uid: 'local',
+          email: '',
+          displayName,
+          photoURL: '',
+          cloud: false,
+        };
+        await saveCor925Profile(profile);
+        await saveStored({ mode: 'cor925', sparkyUrl: null, serverUrl: null });
+        cor925State.db = null;
+        cor925State.backend = null;
+        qc.clear();
+        setUser(buildLocalMeUser(profile));
+        setMode('cor925');
+        setStatus('signedIn');
+        setNotice(null);
+        void syncLocalHealthConnect(14).catch(() => {});
+      },
+
       logout: async () => {
         await stopNativePushOnSignOut();
+        if (mode === 'cor925') {
+          if (cor925State.profile?.cloud) await signOutCor925().catch(() => {});
+          cor925State.backend = null;
+          cor925State.db = null;
+          await saveCor925Profile(null);
+        }
         if (mode === 'server') await apiLogout();
         if (DIRECT_AVAILABLE) await clearStored();
         qc.clear();
