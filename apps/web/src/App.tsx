@@ -16,7 +16,7 @@ import { useAuth } from './lib/auth';
 import { useDisplay } from './lib/display';
 import { syncHealthConnectIfDue } from './lib/health';
 import { invalidateSyncedData } from './lib/syncedData';
-import { isNative } from './lib/platform';
+import { IS_STORE_BUILD, isNative } from './lib/platform';
 import { useWallpaper } from './lib/queries';
 import { publishWallpaper } from './lib/wallpaper';
 import { BadgeCelebration } from './components/BadgeCelebration';
@@ -237,9 +237,9 @@ export function App() {
         <DisplaySync />
         <WidgetBridge />
         <AutoRefresh />
-        <RoutePrefetch enabled={status === 'signedIn'} admin={!!user?.isAdmin} />
+        <RoutePrefetch enabled={status === 'signedIn'} admin={!IS_STORE_BUILD && !!user?.isAdmin} />
         {status === 'signedIn' && <PullToRefresh />}
-        <AppBanner />
+        {!IS_STORE_BUILD && <AppBanner />}
         <LoadFailed>
           <Suspense fallback={null}>
             <Routes>

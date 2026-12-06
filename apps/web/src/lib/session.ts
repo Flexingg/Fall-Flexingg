@@ -28,7 +28,7 @@ import { deviceLocale, timezone } from './platform';
 import { storage } from './storage';
 import { publishWallpaper } from './wallpaper';
 
-export type Mode = 'direct' | 'server';
+export type Mode = 'direct' | 'server' | 'cor925';
 
 const MODE_KEY = 'gauntlet.mode';
 const SPARKY_URL_KEY = 'gauntlet.sparky.url';
@@ -45,7 +45,7 @@ export const session: { direct: DirectBackend | null } = { direct: null };
 export async function loadStored(): Promise<StoredSession> {
   const mode = (await storage.get(MODE_KEY)) as Mode | null;
   return {
-    mode: mode === 'direct' || mode === 'server' ? mode : null,
+    mode: mode === 'direct' || mode === 'server' || mode === 'cor925' ? mode : null,
     sparkyUrl: await storage.get(SPARKY_URL_KEY),
     serverUrl: await storage.get(SERVER_URL_KEY),
   };

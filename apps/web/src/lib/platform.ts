@@ -16,3 +16,8 @@ export const DEFAULT_SPARKY_URL = (import.meta.env.VITE_SPARKY_URL ?? '').replac
 export const DEFAULT_SERVER_URL = API_BASE;
 /** The device's own locale (for first guesses at units, clock and number format). */
 export const deviceLocale = (typeof navigator !== 'undefined' && navigator.language) || 'en-US';
+/**
+ * Play Store / App Store Cor925 build (`VITE_STORE_BUILD=1`): omits self-updating/APK downloads,
+ * global Discover challenges, public profiles/@handles, and server admin routes.
+ */
+export const IS_STORE_BUILD = import.meta.env.VITE_STORE_BUILD === '1';

@@ -13,6 +13,17 @@ android {
         versionCode Integer.parseInt(System.getenv("GAUNTLET_VERSION_CODE") ?: "1")
         versionName System.getenv("GAUNTLET_VERSION_NAME") ?: "0.1.0"
     }
+    flavorDimensions "distribution"
+    productFlavors {
+        play {
+            dimension "distribution"
+            applicationId "com.cor925.gauntlet"
+        }
+        sparky {
+            dimension "distribution"
+            applicationId "cc.randalls.gauntlet"
+        }
+    }
     // Same signing approach as :app: from the environment, otherwise unsigned / debug key.
     def keystorePath = System.getenv("GAUNTLET_KEYSTORE_PATH")
     signingConfigs {
