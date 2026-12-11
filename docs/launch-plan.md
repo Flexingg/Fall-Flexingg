@@ -122,7 +122,8 @@ See the bottom of this file; each phase step is ticked as it lands.
       cor925.com privacy page updated (Flexingg/cor925#8).
 - [ ] Phase 5 setup (yours, in the Firebase console): add the Hosting site `gauntlet-cor925`, connect
       `gauntlet.cor925.com`, add it to Authentication → Authorized domains, then set the
-      `FIREBASE_SERVICE_ACCOUNT` secret and the `ANDROID_CERT_SHA256` variable on this repository.
+      `ANDROID_CERT_SHA256` variable on this repository. (Deploys sign in keylessly as
+      `github-deploy@cor-1-9-25.iam.gserviceaccount.com`; see the top of `.github/workflows/web.yml`.)
 
 - [x] Phase 2.1 Cloud Functions (`apps/functions`): sanity-check published scores, lead-change
       alerts (at most one per person per challenge every 6 hours), final results in
@@ -132,7 +133,7 @@ See the bottom of this file; each phase step is ticked as it lands.
       devices. Rules and tests for `challengeState`, `inbox` and `devices` are in Flexingg/cor925#8.
       The challenge page's series card (rounds and season table) reads them.
 - [ ] Phase 2 setup (yours): switch the Cor925 project to the Blaze plan; give the
-      `FIREBASE_SERVICE_ACCOUNT` account the Cloud Functions Admin, Service Account User and Cloud
+      `github-deploy` service account the Cloud Functions Admin, Service Account User and Cloud
       Scheduler Admin roles (or set the repository variable `DEPLOY_FUNCTIONS=false` until then).
       The Web workflow then deploys the functions with Hosting. By hand:
       `pnpm --filter @gauntlet/functions build && npx firebase-tools deploy --only functions:gauntlet`.

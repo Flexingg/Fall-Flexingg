@@ -5,8 +5,11 @@
 #   - Firebase console, project cor-1-9-25: Hosting -> Add another site "gauntlet-cor925", then
 #     connect the custom domain gauntlet.cor925.com. Authentication -> Settings -> Authorized
 #     domains: add gauntlet.cor925.com.
-#   - Secret FIREBASE_SERVICE_ACCOUNT: a service-account key JSON with the Firebase Hosting Admin role
-#     (and, for the functions: Cloud Functions Admin, Service Account User, Cloud Scheduler Admin).
+#   - Keyless sign-in to Google (Workload Identity Federation; the organization blocks service-account
+#     keys): variables GCP_WORKLOAD_IDENTITY_PROVIDER (the pool provider's full resource name) and
+#     GCP_SERVICE_ACCOUNT (github-deploy@cor-1-9-25.iam.gserviceaccount.com). That account has the
+#     Firebase Hosting Admin role (and, for the functions, needs Cloud Functions Admin, Service Account
+#     User, Cloud Scheduler Admin). The provider only accepts tokens from this repository.
 #   - Functions need the Blaze plan. Until the account has the extra roles, set the variable
 #     DEPLOY_FUNCTIONS=false and only Hosting is deployed.
 #   - Variables ANDROID_CERT_SHA256 (and later APPLE_TEAM_ID) so invite links open the app
@@ -25,14 +28,18 @@ jobs:
   deploy:
     if: github.event_name == 'workflow_dispatch' || github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - name: Check configuration
         id: cfg
         env:
-          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          WIF: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          SA: ${{ vars.GCP_SERVICE_ACCOUNT }}
         run: |
-          if [ -z "$SA" ]; then
-            echo "::warning::No FIREBASE_SERVICE_ACCOUNT secret: the web app was not deployed. See the top of .github/workflows/web.yml."
+          if [ -z "$WIF" ] || [ -z "$SA" ]; then
+            echo "::warning::No GCP_WORKLOAD_IDENTITY_PROVIDER / GCP_SERVICE_ACCOUNT variables: the web app was not deployed. See the top of .github/workflows/web.yml."
             echo "ready=false" >> "$GITHUB_OUTPUT"
           else
             echo "ready=true" >> "$GITHUB_OUTPUT"
@@ -57,20 +64,15 @@ jobs:
           ANDROID_CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
           APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
         run: scripts/well-known.sh apps/web/dist
+      - name: Sign in to Google Cloud
+        if: steps.cfg.outputs.ready == 'true'
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
       - name: Deploy to Firebase Hosting
         if: steps.cfg.outputs.ready == 'true'
-        uses: FirebaseExtended/action-hosting-deploy@v0
-        with:
-          repoToken: ${{ secrets.GITHUB_TOKEN }}
-          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          projectId: cor-1-9-25
-          target: gauntlet
-          channelId: live
+        run: npx -y firebase-tools@14 deploy --only hosting:gauntlet --project cor-1-9-25 --non-interactive
       - name: Deploy Cloud Functions
         if: steps.cfg.outputs.ready == 'true' && vars.DEPLOY_FUNCTIONS != 'false'
-        env:
-          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-        run: |
-          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
-          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
-          npx -y firebase-tools@14 deploy --only functions:gauntlet --project cor-1-9-25 --force --non-interactive
+        run: npx -y firebase-tools@14 deploy --only functions:gauntlet --project cor-1-9-25 --force --non-interactive
