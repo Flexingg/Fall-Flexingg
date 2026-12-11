@@ -10,24 +10,18 @@ import { Avatar, ErrorBox, Header, Screen, toast, Toggle } from '../components/u
 import { del, patch } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { loadVibration, setVibration } from '../lib/haptics';
-import { IS_STORE_BUILD, isNative } from '../lib/platform';
-import { fmtDate, fmtNum } from '../lib/format';
+import { isNative } from '../lib/platform';
 import { LegalLinks } from '../components/LegalLinks';
-import { useAndroidRelease } from '../lib/queries';
-import { AppUpdatesSection } from '../components/AppBanner';
-import { canSelfUpdate } from '../lib/appUpdate';
 import { useReviewList } from '../lib/reviewQueries';
 import { monthName } from '@gauntlet/shared';
 
 export function MePage() {
-  const { user, setUser, logout, mode, disconnectServer } = useAuth();
-  const direct = mode === 'direct';
+  const { user, setUser, logout, mode } = useAuth();
+  // Trying the app without an account.
+  const noAccount = mode === 'local';
   const navigate = useNavigate();
   const [name, setName] = useState(user?.displayName ?? '');
-  const [handle, setHandle] = useState(user?.handle ?? '');
-  useEffect(() => setHandle(user?.handle ?? ''), [user?.handle]);
   const [error, setError] = useState<unknown>(null);
-  const android = useAndroidRelease(!isNative && !IS_STORE_BUILD);
   const [vibration, setVibrationOn] = useState(true);
   useEffect(() => {
     if (isNative) void loadVibration().then(setVibrationOn);
@@ -44,26 +38,12 @@ export function MePage() {
     }
   }
 
-  async function save(body: Record<string, unknown>, done = 'Saved') {
-    setError(null);
-    try {
-      setUser(await patch<MeUser>('/api/me', body));
-      toast(done);
-    } catch (err) {
-      setError(err);
-    }
-  }
-
-  async function saveHandle() {
-    const h = handle.trim().replace(/^@/, '').toLowerCase();
-    if (h === (user!.handle ?? '')) return;
-    await save({ handle: h });
-  }
-
   async function deleteAccount() {
     if (
       !confirm(
-        'Delete your Gauntlet account? This removes your profile, scores and friends, and deletes challenges you created for everyone in them. Your SparkyFitness data is not touched. This cannot be undone.',
+        noAccount
+          ? 'Delete everything Gauntlet stored on this phone? Your Health Connect / Apple Health data is not touched.'
+          : 'Delete your Gauntlet data? This removes your scores and settings, and deletes challenges you created for everyone in them. Your Health Connect / Apple Health data is not touched. This cannot be undone.',
       )
     )
       return;
@@ -84,94 +64,34 @@ export function MePage() {
         <div className="grow">
           <div style={{ fontWeight: 800, fontSize: 20 }}>{user.displayName}</div>
           <div className="muted" style={{ fontSize: 14 }}>
-            {user.handle ? `@${user.handle} · ` : ''}
-            {user.email}
+            {noAccount ? 'No account · on this phone only' : user.email}
           </div>
         </div>
-        {!direct && <LevelPill />}
+        {!noAccount && <LevelPill />}
       </div>
       <ErrorBox error={error} />
-      {user.sparkyKeyStatus !== 'active' && (
-        <div className="error" style={{ marginBottom: 12 }}>
-          Gauntlet lost access to SparkyFitness. Sign out and sign in again to reconnect.
-        </div>
-      )}
-      {direct ? (
-        <p className="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>
-          Connected straight to SparkyFitness. Your name comes from your SparkyFitness account.
-        </p>
-      ) : (
-        <>
-          <div className="lbl">Display name</div>
-          <label className="input">
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              onBlur={saveName}
-              maxLength={40}
-              aria-label="Display name"
-            />
-            <span>Shown to friends</span>
-          </label>
-
-          {!IS_STORE_BUILD && (
-            <>
-              <div className="lbl">Profile</div>
-              <div className="card stack" style={{ gap: 10 }}>
-                <div className="row">
-                  <div className="grow">
-                    <div style={{ fontWeight: 700 }}>Public profile</div>
-                    <small className="muted">
-                      {user.visibility === 'public'
-                        ? 'Anyone on this server can find you and see your name and challenge record.'
-                        : 'Only friends and people in your challenges can see you.'}
-                    </small>
-                  </div>
-                  <Toggle
-                    checked={user.visibility === 'public'}
-                    onChange={(on) =>
-                      save(
-                        { visibility: on ? 'public' : 'private' },
-                        on ? "You're public" : "You're private",
-                      )
-                    }
-                    label="Public profile"
-                  />
-                </div>
-                <p className="muted" style={{ fontSize: 12, lineHeight: 1.5 }}>
-                  Going public lets people search for you by name and lets you join public challenges
-                  from Discover. Your email and health data are never shown.
-                </p>
-                {user.visibility === 'public' && (
-                  <label className="input">
-                    <input
-                      value={handle}
-                      onChange={(e) => setHandle(e.target.value)}
-                      onBlur={saveHandle}
-                      placeholder="@handle"
-                      maxLength={21}
-                      autoCapitalize="none"
-                      aria-label="Handle"
-                    />
-                    <span>Optional, for search</span>
-                  </label>
-                )}
-              </div>
-            </>
-          )}
-        </>
-      )}
+      <div className="lbl">Display name</div>
+      <label className="input">
+        <input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          onBlur={saveName}
+          maxLength={40}
+          aria-label="Display name"
+        />
+        <span>Shown to friends</span>
+      </label>
 
       <div className="lbl">Settings</div>
       <div className="list">
-        {!direct && (
+        {!noAccount && (
           <Link to={`/u/${user.id}`} className="item">
             <Icon name="trophy" size={20} />
             <div className="grow t">Your profile, trophies & stats</div>
             <Icon name="chevron" size={18} />
           </Link>
         )}
-        {!direct && (
+        {!noAccount && (
           <Link to="/badges" className="item">
             <Icon name="target" size={20} />
             <div className="grow t">Badges & level</div>
@@ -179,7 +99,7 @@ export function MePage() {
             <Icon name="chevron" size={18} />
           </Link>
         )}
-        {!direct && (
+        {!noAccount && (
           <Link to="/me/notifications" className="item">
             <Icon name="bell" size={20} />
             <div className="grow t">Notifications</div>
@@ -191,13 +111,6 @@ export function MePage() {
           <div className="grow t">Data sources & privacy</div>
           <Icon name="chevron" size={18} />
         </Link>
-        {user.isAdmin && !direct && !IS_STORE_BUILD && (
-          <Link to="/admin" className="item">
-            <Icon name="pulse" size={20} />
-            <div className="grow t">Server admin</div>
-            <Icon name="chevron" size={18} />
-          </Link>
-        )}
         {isNative && (
           <Link to="/me/wallpaper" className="item">
             <Icon name="moon" size={20} />
@@ -233,79 +146,7 @@ export function MePage() {
 
       <DisplaySettings />
       <ThemeSettings />
-      {!direct && <PastReviews />}
-
-      {android.data && !isNative && (
-        <>
-          <div className="lbl">Android app</div>
-          <div className="card stack" style={{ gap: 10 }}>
-            <div className="row">
-              <img
-                src="/icons/favicon.svg"
-                width={44}
-                height={44}
-                alt=""
-                style={{ borderRadius: 11 }}
-              />
-              <div className="grow">
-                <div className="t" style={{ fontWeight: 700 }}>
-                  Gauntlet for Android
-                </div>
-                <small className="muted">
-                  {android.data.version} · {fmtNum(android.data.sizeBytes / 1048576, 1)} MB
-                  {android.data.builtAt ? ` · ${fmtDate(android.data.builtAt)}` : ''}
-                </small>
-              </div>
-            </div>
-            <a className="btn" href={android.data.latestUrl} download>
-              Download APK
-            </a>
-            <p className="muted" style={{ fontSize: 12, lineHeight: 1.5 }}>
-              Open the file on your phone and allow installs from your browser when asked. Updates
-              install over the top and keep your data.
-            </p>
-          </div>
-        </>
-      )}
-
-      {canSelfUpdate && <AppUpdatesSection />}
-
-      {isNative && (
-        <>
-          <div className="lbl">Gauntlet server</div>
-          <div className="card stack" style={{ gap: 10 }}>
-            {direct ? (
-              <>
-                <b>Not connected</b>
-                <p className="muted" style={{ fontSize: 13, lineHeight: 1.5 }}>
-                  Friends, challenges and the activity feed need a Gauntlet server.
-                </p>
-                <Link to="/challenges" className="btn secondary">
-                  Connect a server
-                </Link>
-              </>
-            ) : (
-              <>
-                <b>Connected</b>
-                <p className="muted" style={{ fontSize: 13, lineHeight: 1.5 }}>
-                  Your data is read through your Gauntlet server. Disconnect to use SparkyFitness
-                  directly on this phone.
-                </p>
-                <button
-                  className="btn secondary"
-                  onClick={() =>
-                    disconnectServer()
-                      .then(() => navigate('/'))
-                      .catch(setError)
-                  }
-                >
-                  Disconnect server
-                </button>
-              </>
-            )}
-          </div>
-        </>
-      )}
+      <PastReviews />
 
       <div className="stack" style={{ marginTop: 24 }}>
         <button
@@ -315,18 +156,19 @@ export function MePage() {
             navigate('/login');
           }}
         >
-          Sign out
+          {noAccount ? 'Leave' : 'Sign out'}
         </button>
-        {!direct && !user?.demo && (
-          <button className="btn danger" onClick={deleteAccount}>
-            Delete Gauntlet account
-          </button>
-        )}
+        <button className="btn danger" onClick={deleteAccount}>
+          {noAccount ? 'Delete data on this phone' : 'Delete my Gauntlet data'}
+        </button>
       </div>
       <LegalLinks />
-      <p className="muted center" style={{ fontSize: 12 }}>
-        Gauntlet · powered by SparkyFitness
-      </p>
+      {!noAccount && (
+        <p className="muted center" style={{ fontSize: 12, lineHeight: 1.5 }}>
+          Your Cor925 account is shared with other Cor925 apps. To delete the account itself, use
+          Delete account above.
+        </p>
+      )}
     </Screen>
   );
 }

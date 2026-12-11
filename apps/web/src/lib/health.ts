@@ -1,7 +1,7 @@
 /**
- * Android only: read Health Connect and forward it to SparkyFitness through
- * the Gauntlet API. Record shapes match what the SparkyFitness mobile app
- * sends, so the two can coexist without duplicating data.
+ * Read Health Connect (Android) / HealthKit (iPhone) into the phone's own store (lib/localHealth).
+ * Records come out in one flat shape (see healthRecords.ts) that lib/localHealth/ingest.ts turns
+ * into day totals, sleep nights and workouts.
  */
 import { Health, type HealthDataType, type Workout } from '@capgo/capacitor-health';
 import {
@@ -125,6 +125,21 @@ export async function requestHealthAccess(): Promise<boolean> {
     requestHistoryAccess: true,
   });
   return status.readAuthorized.includes(CORE_TYPE);
+}
+
+/** Ask only for the given types (joining a challenge asks for what its metric needs). */
+export async function requestHealthTypes(types: HealthDataType[]): Promise<string[] | null> {
+  if (!isNative || types.length === 0) return null;
+  try {
+    const s = await Health.requestAuthorization({
+      read: types,
+      write: [],
+      requestHistoryAccess: true,
+    });
+    return s.readAuthorized;
+  } catch {
+    return null;
+  }
 }
 
 /** Which of the types we read are currently allowed in Health Connect (null when it can't say). */

@@ -12,10 +12,9 @@
     "test": "vitest run --passWithNoTests --exclude 'e2e/**' --exclude 'node_modules/**'",
     "icons": "node scripts/gen-icons.mjs",
     "e2e": "playwright test",
-    "cap:sync": "vite build --mode native && cap sync android",
-    "build:store": "VITE_STORE_BUILD=1 tsc --noEmit && VITE_STORE_BUILD=1 vite build --mode native",
-    "cap:sync:play": "pnpm run build:store && VITE_STORE_BUILD=1 cap sync android",
-    "android:open": "cap open android"
+    "cap:sync": "vite build --mode native && cap sync",
+    "android:open": "cap open android",
+    "e2e:cloud": "scripts/e2e-cloud.sh"
   },
   "dependencies": {
     "@aparajita/capacitor-secure-storage": "^8.0.1",
@@ -29,7 +28,6 @@
     "@fontsource-variable/archivo": "^5.3.0",
     "@fontsource-variable/inter": "^5.3.0",
     "@gauntlet/shared": "workspace:*",
-    "@gauntlet/sparky": "workspace:*",
     "@tanstack/react-query": "^5.104.0",
     "firebase": "^13.4.0",
     "qrcode": "^1.5.4",

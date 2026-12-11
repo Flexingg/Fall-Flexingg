@@ -43,17 +43,14 @@ const s = (startDate: string, value: number, extra: Partial<Sample> = {}): Sampl
 });
 
 describe('permissions list', () => {
-  it('asks for every Android health type once, with no Apple-only ones', () => {
+  it('asks only for the types behind its metrics, once each', () => {
     expect(new Set(READ_TYPES).size).toBe(READ_TYPES.length);
-    for (const t of [
-      'heartRate',
-      'bloodPressure',
-      'dietaryWater',
-      'mindfulness',
-      'workouts',
-      'sleep',
-    ])
+    expect(READ_TYPES).toHaveLength(12);
+    for (const t of ['steps', 'restingHeartRate', 'dietaryWater', 'weight', 'workouts', 'sleep'])
       expect(READ_TYPES).toContain(t);
+    // Clinical vitals stay out, so store health reviews have less to question.
+    for (const t of ['bloodPressure', 'bloodGlucose', 'oxygenSaturation', 'heartRate'])
+      expect(READ_TYPES).not.toContain(t);
     for (const t of ['appleStandHour', 'appleSleepingWristTemperature', 'exerciseTime'])
       expect(READ_TYPES).not.toContain(t);
   });
@@ -61,11 +58,9 @@ describe('permissions list', () => {
   it('groups them in plain words', () => {
     expect(ACCESS_GROUPS.map((g) => g.title)).toEqual([
       'Activity',
-      'Body',
-      'Heart and vitals',
+      'Heart',
       'Sleep',
-      'Nutrition',
-      'Mind',
+      'Body & Nutrition',
     ]);
   });
 
@@ -253,5 +248,20 @@ describe('what the API accepts', () => {
     ];
     expect(new Set(made.map((r) => r.type)).size).toBe(made.length);
     for (const r of made) expect(HEALTH_INGEST_TYPES).toContain(r.type);
+  });
+});
+
+describe('typesForMetric', () => {
+  it('asks only for what a launch metric needs, and only for types Gauntlet reads', async () => {
+    const { LAUNCH_METRICS } = await import('@gauntlet/shared');
+    const { typesForMetric, READ_TYPES } = await import('./healthRecords');
+    expect(typesForMetric('steps')).toEqual(['steps']);
+    expect(typesForMetric('sleep_rem')).toEqual(['sleep']);
+    expect(typesForMetric('pace:run:5000')).toEqual(['workouts', 'distance']);
+    for (const m of LAUNCH_METRICS) {
+      const types = typesForMetric(m);
+      expect(types.length, m).toBeGreaterThan(0);
+      for (const t of types) expect(READ_TYPES).toContain(t);
+    }
   });
 });

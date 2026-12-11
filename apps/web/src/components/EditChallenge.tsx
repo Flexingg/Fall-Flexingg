@@ -95,7 +95,8 @@ export function EditChallenge({ c, onDone }: { c: ChallengeDetail; onDone: () =>
         <div className="grow">
           <div style={{ fontWeight: 700 }}>Show events</div>
           <small className="muted">
-            Participants can open the workouts, sets and fasts behind each score.
+            Each person can open the workouts behind their own score. Workouts never leave anyone’s
+            phone.
           </small>
         </div>
         <Toggle checked={showEvents} onChange={setShowEvents} label="Show events" />

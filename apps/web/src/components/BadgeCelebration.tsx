@@ -35,7 +35,7 @@ export function BadgeCelebration({ hold = false }: { hold?: boolean }) {
   const { status, mode, user } = useAuth();
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const q = useUnseenBadges(status === 'signedIn' && mode === 'server' && !user?.demo && !hold);
+  const q = useUnseenBadges(status === 'signedIn' && mode === 'cloud' && !user?.demo && !hold);
   // Badges already queued or shown, so a refetch while one is on screen can't repeat it.
   const handled = useRef(new Set<string>());
   const [plans, setPlans] = useState<CelebrationPlan[]>([]);

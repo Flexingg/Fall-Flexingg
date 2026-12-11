@@ -67,8 +67,7 @@ export function HealthAccess() {
             ))
           )}
           <p className="muted">
-            Anything not allowed is skipped. Gauntlet only reads, and passes it on to your
-            SparkyFitness.
+            Anything not allowed is skipped. Gauntlet only reads, and keeps it on this phone.
           </p>
           <div className="hc-actions">
             <button className="btn sm" onClick={askAgain} disabled={busy}>

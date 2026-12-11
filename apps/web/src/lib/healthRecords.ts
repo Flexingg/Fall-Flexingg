@@ -19,64 +19,11 @@ export interface AccessGroup {
 }
 
 /**
- * Everything the Health Connect plugin can read on Android, in plain words. Apple-only types
- * (stand hours, wrist temperature, exercise minutes) don't exist in Health Connect, and cycling
- * distance is the same permission as distance, so neither is listed.
+ * What Gauntlet asks Health Connect / HealthKit for: ONLY the 12 types behind its metrics.
+ * Clinical vitals (blood pressure, blood sugar, SpO2, breathing rate, temperature) are left out on
+ * purpose, so the Play Console Health Connect and App Store HealthKit reviews have less to question.
  */
 export const ACCESS_GROUPS: AccessGroup[] = [
-  {
-    title: 'Activity',
-    items: [
-      { type: 'steps', label: 'Steps' },
-      { type: 'distance', label: 'Distance' },
-      { type: 'flightsClimbed', label: 'Floors climbed' },
-      { type: 'calories', label: 'Active calories' },
-      { type: 'totalCalories', label: 'Total calories burned' },
-      { type: 'basalCalories', label: 'Resting calories' },
-      { type: 'workouts', label: 'Workouts' },
-    ],
-  },
-  {
-    title: 'Body',
-    items: [
-      { type: 'weight', label: 'Weight' },
-      { type: 'bodyFat', label: 'Body fat' },
-      { type: 'height', label: 'Height' },
-    ],
-  },
-  {
-    title: 'Heart and vitals',
-    items: [
-      { type: 'heartRate', label: 'Heart rate' },
-      { type: 'restingHeartRate', label: 'Resting heart rate' },
-      { type: 'heartRateVariability', label: 'Heart rate variability' },
-      { type: 'respiratoryRate', label: 'Breathing rate' },
-      { type: 'oxygenSaturation', label: 'Blood oxygen' },
-      { type: 'vo2Max', label: 'VO2 max' },
-      { type: 'bloodPressure', label: 'Blood pressure' },
-      { type: 'bloodGlucose', label: 'Blood sugar' },
-      { type: 'bodyTemperature', label: 'Body temperature' },
-      { type: 'basalBodyTemperature', label: 'Basal body temperature' },
-    ],
-  },
-  { title: 'Sleep', items: [{ type: 'sleep', label: 'Sleep' }] },
-  {
-    title: 'Nutrition',
-    items: [
-      { type: 'dietaryWater', label: 'Water' },
-      { type: 'dietaryEnergyConsumed', label: 'Food calories' },
-    ],
-  },
-  { title: 'Mind', items: [{ type: 'mindfulness', label: 'Mindfulness' }] },
-];
-
-/**
- * Trimmed permission list for the Play Store / App Store Cor925 build: ONLY the 12 types that
- * back visible Gauntlet metrics (Activity, Heart, Sleep, Body, Nutrition). Clinical/medical
- * vitals (BP, blood glucose, SpO2, respiratory rate, temperature) are intentionally excluded so
- * Play Console Health Connect and App Store HealthKit reviews pass cleanly.
- */
-export const STORE_ACCESS_GROUPS: AccessGroup[] = [
   {
     title: 'Activity',
     items: [
@@ -106,15 +53,41 @@ export const STORE_ACCESS_GROUPS: AccessGroup[] = [
   },
 ];
 
-/** Trimmed read types for the Google Play / Apple App Store Cor925 build. */
-export const STORE_READ_TYPES: HealthDataType[] = STORE_ACCESS_GROUPS.flatMap((g) =>
-  g.items.map((i) => i.type),
-);
-
-/** Every type we request read access for (self-hosted SparkyFitness build). */
+/** Every type we request read access for. */
 export const READ_TYPES: HealthDataType[] = ACCESS_GROUPS.flatMap((g) =>
   g.items.map((i) => i.type),
 );
+
+/**
+ * The health data a challenge's metric is worked out from, so joining one asks only for that.
+ * Race times and longest run/ride come from workouts (with their distance).
+ */
+export function typesForMetric(metric: string): HealthDataType[] {
+  if (metric.startsWith('pace:') || metric === 'longest_run' || metric === 'longest_ride')
+    return ['workouts', 'distance'];
+  if (metric.startsWith('sleep')) return ['sleep'];
+  const map: Record<string, HealthDataType[]> = {
+    steps: ['steps'],
+    distance: ['distance'],
+    active_minutes: ['workouts'],
+    active_calories: ['calories'],
+    workouts: ['workouts'],
+    floors: ['flightsClimbed'],
+    resting_hr: ['restingHeartRate'],
+    hrv: ['heartRateVariability'],
+    vo2_max: ['vo2Max'],
+    weight_goal: ['weight'],
+    water: ['dietaryWater'],
+    calories_in: ['dietaryEnergyConsumed'],
+  };
+  return map[metric] ?? [];
+}
+
+/** The labels people see for those types ("Steps", "Workouts"). */
+export function typeLabels(types: readonly HealthDataType[]): string[] {
+  const all = ACCESS_GROUPS.flatMap((g) => g.items);
+  return types.map((t) => all.find((i) => i.type === t)?.label ?? t);
+}
 
 /** The permission Gauntlet needs at minimum before it turns syncing on. */
 export const CORE_TYPE: HealthDataType = 'steps';

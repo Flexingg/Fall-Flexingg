@@ -2,10 +2,6 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
-// The API also serves the hosted APK under /downloads.
-const target = process.env.API_PROXY ?? 'http://localhost:8080';
-const proxy = { '/api': { target }, '/downloads': { target } };
-
 export default defineConfig(({ mode }) => ({
   // Lets the launch splash tell a new build (first launch after an update) from a repeat launch.
   define: { __APP_BUILD__: JSON.stringify(Date.now().toString(36)) },
@@ -19,7 +15,7 @@ export default defineConfig(({ mode }) => ({
         manifest: {
           name: 'Gauntlet',
           short_name: 'Gauntlet',
-          description: 'Fitness challenges with your friends, powered by SparkyFitness.',
+          description: 'Fitness challenges with your friends, whatever watch or app they use.',
           theme_color: '#0c0c0d',
           background_color: '#0c0c0d',
           display: 'standalone',
@@ -53,23 +49,15 @@ export default defineConfig(({ mode }) => ({
         },
         workbox: {
           navigateFallback: '/index.html',
-          navigateFallbackDenylist: [/^\/api\//, /^\/(privacy|terms|delete-account|downloads)/],
+          navigateFallbackDenylist: [/^\/\.well-known\//, /^\/__\//],
           globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
           // Web Push: show notifications and open the app when one is tapped (public/push-sw.js).
           importScripts: ['/push-sw.js'],
-          // API responses are live data; never serve them from cache.
-          runtimeCaching: [{ urlPattern: /\/api\//, handler: 'NetworkOnly' }],
         },
       }),
   ],
-  server: {
-    port: 5173,
-    proxy,
-  },
-  preview: {
-    port: 4173,
-    proxy,
-  },
+  server: { port: 5173 },
+  preview: { port: 4173 },
   build: {
     target: 'es2022',
     sourcemap: true,
@@ -87,6 +75,7 @@ export default defineConfig(({ mode }) => ({
             return 'react';
           if (/[\\/]react-router[\\/]/.test(id)) return 'router';
           if (/[\\/]@tanstack[\\/]/.test(id)) return 'query';
+          if (/[\\/]@?firebase[\\/]/.test(id)) return 'firebase';
           return undefined;
         },
       },

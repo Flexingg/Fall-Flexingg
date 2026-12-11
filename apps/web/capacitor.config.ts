@@ -1,7 +1,7 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'cc.randalls.gauntlet',
+  appId: 'com.cor925.gauntlet',
   appName: 'Gauntlet',
   webDir: 'dist',
   backgroundColor: '#0c0c0d',
@@ -10,9 +10,8 @@ const config: CapacitorConfig = {
     allowMixedContent: false,
   },
   plugins: {
-    // Native HTTP bypasses CORS for self-hosted SparkyFitness direct mode, but its patched
-    // fetch/XHR breaks Firebase Firestore's streaming connection in Android WebView.
-    CapacitorHttp: { enabled: process.env.VITE_STORE_BUILD !== '1' },
+    // Capacitor's patched fetch/XHR breaks Firestore's streaming connection in Android WebView.
+    CapacitorHttp: { enabled: false },
     // Back is handled by our own PredictiveBackPlugin (so Android can animate it); the App plugin's
     // always-on callback would swallow every back press.
     App: { disableBackButtonHandler: true },

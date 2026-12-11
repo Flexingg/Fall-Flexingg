@@ -17,6 +17,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { Icon } from '../components/Icon';
+import { GetTheApp } from '../components/GetTheApp';
+import { ChallengeHealth } from '../components/ChallengeHealth';
 import { Podium, StandingsList } from '../components/Standings';
 import { ErrorBox, Header, NoSourcesNote, Screen, ShowEventsNotice, toast } from '../components/ui';
 import { SkeletonCard, SkeletonChart, SkeletonGroup, SkeletonList } from '../components/Skeleton';
@@ -219,6 +221,13 @@ export function ChallengeDetailPage() {
                 </button>
               </div>
             </div>
+          )}
+
+          {c.myState === 'joined' && c.status !== 'completed' && (
+            <>
+              <GetTheApp />
+              <ChallengeHealth metric={c.metric} />
+            </>
           )}
 
           {c.status === 'completed' && (

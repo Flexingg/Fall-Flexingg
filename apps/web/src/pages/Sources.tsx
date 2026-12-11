@@ -1,26 +1,26 @@
 import type { MeUser } from '@gauntlet/shared';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { Connections } from '../components/Connections';
 import { HealthAccess } from '../components/HealthAccess';
 import { HistoryImport } from '../components/HistoryImport';
 import { Icon } from '../components/Icon';
-import { ErrorBox, Header, Screen, Skeleton, toast, Toggle } from '../components/ui';
+import { ErrorBox, Header, Screen, toast, Toggle } from '../components/ui';
 import { useAuth } from '../lib/auth';
-import { fmtInt } from '../lib/format';
 import { healthAvailable, requestHealthAccess, syncHealthConnect } from '../lib/health';
-import { isNative } from '../lib/platform';
-import { useSources, useToday } from '../lib/queries';
-import { SourcePriority, SyncNowCard } from '../components/SourcePriority';
+import { isNative, platform } from '../lib/platform';
+import { useToday } from '../lib/queries';
+import { SyncNowCard } from '../components/SyncNowCard';
+import { BackgroundSyncCard } from '../components/BackgroundSyncCard';
 import { updateSettings } from '../lib/session';
 
+/** Where your numbers come from: Health Connect (Android) or Apple Health (iPhone), read on the phone. */
 export function SourcesPage() {
-  const q = useSources();
   const today = useToday();
   const { user, setUser, mode } = useAuth();
   const [error, setError] = useState<unknown>(null);
   const [hc, setHc] = useState<{ available: boolean; reason?: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const name = platform === 'ios' ? 'Apple Health' : 'Health Connect';
 
   useEffect(() => {
     healthAvailable().then(setHc);
@@ -34,18 +34,18 @@ export function SourcesPage() {
     }
   }
 
-  async function toggleHealthConnect(on: boolean) {
+  async function toggleHealth(on: boolean) {
     setError(null);
     if (!on) return save({ healthConnectSync: false });
     setBusy(true);
     try {
       if (!(await requestHealthAccess())) {
-        setError(new Error('Health Connect access was not granted. Allow at least Steps.'));
+        setError(new Error(`${name} access was not granted. Allow at least Steps.`));
         return;
       }
       await save({ healthConnectSync: true });
       const n = await syncHealthConnect({ days: 30 });
-      toast(`Sent ${n} records to SparkyFitness`);
+      toast(n ? `Read ${n} records from ${name}` : `Connected to ${name}`);
     } catch (err) {
       setError(err);
     } finally {
@@ -53,82 +53,14 @@ export function SourcesPage() {
     }
   }
 
-  const hasHcInSparky = q.data?.providers.some((p) => p.label === 'Health Connect');
-
   return (
     <Screen>
       <Header title="Data sources" back="/me" />
       <p className="muted" style={{ fontSize: 14, lineHeight: 1.45, margin: '-4px 0 14px' }}>
-        Your health data lives in SparkyFitness. Connect devices there, and Gauntlet scores
-        challenges from it.
+        Gauntlet reads what your watch, phone and fitness apps save to {name}. Garmin, Fitbit,
+        Samsung, Oura, Strava and most others can write there: turn that on in their app.
       </p>
-      <ErrorBox error={q.error ?? error} />
-
-      {!user?.demo && <SyncNowCard lastSyncedAt={today.data?.lastSyncedAt} />}
-
-      {!user?.demo && <Connections />}
-
-      {!user?.demo && mode !== 'direct' && <SourcePriority />}
-
-      {!user?.demo && (
-        <div className="list" style={{ marginTop: 10 }}>
-          <Link to="/sources/phone-apps" className="item" data-testid="phone-apps-link">
-            <div className="grow">
-              <div className="t">Choose which phone apps count</div>
-              <small>When Fitbit, Garmin and others all write steps to Health Connect</small>
-            </div>
-            <Icon name="chevron" size={18} />
-          </Link>
-        </div>
-      )}
-
-      {!user?.demo && <HistoryImport />}
-
-      <div className="lbl">Synced into SparkyFitness</div>
-      {q.isPending ? (
-        <Skeleton height={140} />
-      ) : (
-        <div className="list">
-          {q.data?.providers.length === 0 && (
-            <div className="item">
-              <span className="muted">Nothing synced yet.</span>
-            </div>
-          )}
-          {q.data?.providers.map((p) => (
-            <div key={p.source} className="item">
-              <div
-                className="av"
-                style={{
-                  borderRadius: 12,
-                  width: 42,
-                  height: 42,
-                  color: 'var(--volt)',
-                  fontSize: 14,
-                }}
-              >
-                {p.label[0]}
-              </div>
-              <div className="grow">
-                <div className="t">{p.label}</div>
-                <small>{fmtInt(p.records)} records</small>
-              </div>
-              <i className="dot" aria-label="Connected" />
-            </div>
-          ))}
-          {q.data && (
-            <a className="item" href={q.data.integrationsUrl} target="_blank" rel="noreferrer">
-              <div className="av" style={{ borderRadius: 12, width: 42, height: 42 }}>
-                <Icon name="plus" size={20} />
-              </div>
-              <div className="grow">
-                <div className="t">More in SparkyFitness</div>
-                <small>Other integrations, in SparkyFitness settings</small>
-              </div>
-              <Icon name="chevron" size={18} />
-            </a>
-          )}
-        </div>
-      )}
+      <ErrorBox error={error} />
 
       <div className="lbl">On this phone</div>
       <div className="list" id="health-connect">
@@ -137,16 +69,16 @@ export function SourcesPage() {
             className="av"
             style={{ borderRadius: 12, width: 42, height: 42, color: 'var(--volt)', fontSize: 14 }}
           >
-            H
+            <Icon name="pulse" size={20} />
           </div>
           <div className="grow">
-            <div className="t">Health Connect</div>
+            <div className="t">{name}</div>
             <small>
               {isNative
                 ? hc?.available === false
                   ? (hc.reason ?? 'Not available on this device')
-                  : 'Activity, body, heart, sleep, nutrition and more'
-                : 'Available in the Android app'}
+                  : 'Activity, body, heart, sleep and more'
+                : 'Open Gauntlet on your phone to connect it'}
             </small>
           </div>
           {busy ? (
@@ -155,55 +87,44 @@ export function SourcesPage() {
             <Toggle
               checked={!!user?.settings.healthConnectSync}
               disabled={!isNative || hc?.available === false}
-              onChange={toggleHealthConnect}
-              label="Sync Health Connect"
+              onChange={toggleHealth}
+              label={`Read ${name}`}
             />
           )}
         </div>
         {isNative && user?.settings.healthConnectSync && <HealthAccess />}
       </div>
-      {isNative && hasHcInSparky && !user?.settings.healthConnectSync && (
-        <p className="muted" style={{ fontSize: 12, marginTop: 8 }}>
-          SparkyFitness already has Health Connect data (probably from the SparkyFitness app). You
-          only need one of them syncing.
-        </p>
+
+      {isNative && <SyncNowCard lastSyncedAt={today.data?.lastSyncedAt} />}
+      {isNative && user?.settings.healthConnectSync && (
+        <BackgroundSyncCard cloud={mode === 'cloud'} />
       )}
 
-      {mode !== 'direct' && (
-        <>
-          <div className="lbl">Privacy</div>
-          <div className="list">
-            <div className="item">
-              <div className="grow">
-                <div className="t">Show my data sources</div>
-                <small>
-                  Friends see "Garmin" or "Strava" on your activity. Totals are always shared in
-                  challenges.
-                </small>
-              </div>
-              <Toggle
-                checked={!!user?.settings.shareWorkoutDetails}
-                onChange={(v) => save({ shareWorkoutDetails: v })}
-                label="Show my data sources"
-              />
+      {isNative && platform === 'android' && (
+        <div className="list" style={{ marginTop: 10 }}>
+          <Link to="/sources/phone-apps" className="item" data-testid="phone-apps-link">
+            <div className="grow">
+              <div className="t">Choose which apps count</div>
+              <small>When Fitbit, Garmin and others all write steps to Health Connect</small>
             </div>
-            <div className="item">
-              <div className="grow">
-                <div className="t">Show my workouts in challenges</div>
-                <small>
-                  In challenges with Show Events on, others can open the workouts, sets and fasts
-                  behind your score. Turn off to share totals only.
-                </small>
-              </div>
-              <Toggle
-                checked={!!user?.settings.shareEvents}
-                onChange={(v) => save({ shareEvents: v })}
-                label="Show my workouts in challenges"
-              />
-            </div>
-          </div>
-        </>
+            <Icon name="chevron" size={18} />
+          </Link>
+        </div>
       )}
+
+      {isNative && <HistoryImport />}
+
+      <div className="lbl">Privacy</div>
+      <div className="card stack" style={{ gap: 8 }}>
+        <p style={{ fontSize: 14, lineHeight: 1.5, margin: 0 }}>
+          Your health data stays on this phone. Gauntlet never uploads your workouts, sleep, heart
+          rate or weight.
+        </p>
+        <p className="muted" style={{ fontSize: 13, lineHeight: 1.5, margin: 0 }}>
+          For each challenge you join, only your daily score for that challenge&apos;s metric is
+          shared with the people in it (for example, 9,412 steps on Tuesday).
+        </p>
+      </div>
     </Screen>
   );
 }

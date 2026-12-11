@@ -9,7 +9,6 @@ import type {
 } from '@gauntlet/shared';
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { ApiError, get } from './api';
-import { session } from './session';
 
 export const badgeKeys = {
   all: ['badges'] as const,
@@ -27,7 +26,7 @@ export const badgeKeys = {
 export const useBadgeCatalog = (userId: string, enabled = true) =>
   useQuery({
     queryKey: badgeKeys.catalog(userId),
-    enabled: enabled && !!userId && !session.direct,
+    enabled: enabled && !!userId,
     // Working out progress for every badge is not free; screens that just look can reuse it.
     staleTime: 60_000,
     retry: (count, err) => !(err instanceof ApiError && err.status === 404) && count < 2,
@@ -44,7 +43,7 @@ export const useBadgeCatalog = (userId: string, enabled = true) =>
 export const useBadgeDetail = (key: string, userId: string) =>
   useQuery({
     queryKey: badgeKeys.detail(key, userId),
-    enabled: !!key && !!userId && !session.direct,
+    enabled: !!key && !!userId,
     retry: false,
     queryFn: () =>
       get<BadgeDetailResponse>(
@@ -56,7 +55,7 @@ export const useBadgeDetail = (key: string, userId: string) =>
 export const useUnseenBadges = (enabled: boolean) =>
   useQuery({
     queryKey: badgeKeys.unseen,
-    enabled: enabled && !session.direct,
+    enabled: enabled,
     refetchOnWindowFocus: true,
     staleTime: 30_000,
     retry: false,
@@ -67,7 +66,7 @@ export const useUnseenBadges = (enabled: boolean) =>
 export const useXpRace = (range: XpRaceRange, enabled = true) =>
   useQuery({
     queryKey: badgeKeys.race(range),
-    enabled: enabled && !session.direct,
+    enabled: enabled,
     staleTime: 60_000,
     retry: false,
     placeholderData: keepPreviousData,
@@ -81,7 +80,7 @@ export const useXpRace = (range: XpRaceRange, enabled = true) =>
 export const useBadgeTimeline = (userId: string) =>
   useInfiniteQuery({
     queryKey: badgeKeys.timeline(userId),
-    enabled: !!userId && !session.direct,
+    enabled: !!userId,
     retry: (count, err) => !(err instanceof ApiError && err.status === 404) && count < 2,
     initialPageParam: null as string | null,
     getNextPageParam: (last: BadgeTimelineResponse | null) => last?.nextCursor ?? undefined,

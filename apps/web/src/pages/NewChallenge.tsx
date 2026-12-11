@@ -1,6 +1,8 @@
 import {
   addDays,
-  BUILTIN_METRICS,
+  CHALLENGE_TEMPLATES,
+  type ChallengeTemplate,
+  LAUNCH_METRICS,
   BASELINE_CHOICES,
   daysBetween,
   healthShareNote,
@@ -42,7 +44,7 @@ import { useAuth } from '../lib/auth';
 import { useDisplay } from '../lib/display';
 import { dateRange, unitLabel } from '../lib/format';
 import { timezone } from '../lib/platform';
-import { useCustomMetrics, useFriends, useLifts, useToday } from '../lib/queries';
+import { useFriends, useToday } from '../lib/queries';
 import { WeightGoalFields } from '../components/WeightGoal';
 import { teamsProblem, teamsRequest, TeamsSetup, type TeamsDraft } from '../components/TeamsSetup';
 import {
@@ -138,16 +140,16 @@ export function NewChallengePage() {
   const todayQ = useToday();
   const [name, setName] = useState('');
   const [metric, setMetric] = useState<Choice>('distance');
-  const [lift, setLift] = useState('');
-  const [liftKind, setLiftKind] = useState<'lift_max:' | 'lift_1rm:' | 'lift_e1rm:'>('lift_max:');
+  // Strength and custom metrics are not offered at launch (see LAUNCH_METRICS).
+  const lift = '';
+  const liftKind = 'lift_max:' as 'lift_max:' | 'lift_1rm:' | 'lift_e1rm:';
   const [raceSport, setRaceSport] = useState<PaceSport>('run');
   const [racePreset, setRacePreset] = useState<string>('5000');
   const [raceCustom, setRaceCustom] = useState('');
   const [shareHealth, setShareHealth] = useState(false);
   const [weightGoal, setWeightGoal] = useState<WeightGoalParams | null>(null);
-  const [customId, setCustomId] = useState('');
-  const [customAgg, setCustomAgg] = useState<'sum' | 'avg'>('sum');
-  const [customLower, setCustomLower] = useState(false);
+  const customAgg = 'sum' as 'sum' | 'avg';
+  const customLower = false;
   const [scoring, setScoring] = useState<ScoringMode>('total');
   const [mode, setMode] = useState<'versus' | 'solo'>('versus');
   const [soloKind, setSoloKind] = useState<SoloKind>('target');
@@ -158,11 +160,8 @@ export function NewChallengePage() {
   const [goal, setGoal] = useState('');
   const [duration, setDuration] = useState<Duration>('7');
   const [invited, setInvited] = useState<Set<string>>(new Set());
-  const [isPublic, setIsPublic] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  const customMetrics = useCustomMetrics(metric === CUSTOM);
-  const lifts = useLifts(metric === LIFT);
 
   const today = todayIn(timezone);
   const [customStart, setCustomStart] = useState(today);
@@ -171,6 +170,9 @@ export function NewChallengePage() {
   const [stake, setStake] = useState('');
   const [teams, setTeams] = useState<TeamsDraft | null>(null);
   const [repeat, setRepeat] = useState<RepeatDraft | null>(null);
+  // Templates first: the full builder is behind "Build your own" / "Customize".
+  const [advanced, setAdvanced] = useState(false);
+  const [picked, setPicked] = useState<ChallengeTemplate | null>(null);
   const { start, end } = window(duration, today, { start: customStart, end: customEnd });
   const datesProblem =
     duration !== 'custom'
@@ -226,7 +228,8 @@ export function NewChallengePage() {
   const healthNote = metricKey ? healthShareNote(metricKey) : null;
   const aggregate = isCustom ? customAgg : (def?.aggregate ?? 'sum');
   const needsTarget = def?.transform === 'weight_goal';
-  const customChoice = customMetrics.data?.find((m) => m.categoryId === customId);
+  // Custom SparkyFitness measurements are gone; old drafts can't pick one.
+  const customChoice = undefined as { categoryId: string; label: string; unit: string } | undefined;
   const unit = isCustom ? (customChoice?.unit ?? '') : (def?.unit ?? '');
   const solo = mode === 'solo';
   // Which kinds of solo challenge suit the chosen stat: running figures (weight, 1RM gain) can only
@@ -276,7 +279,7 @@ export function NewChallengePage() {
     [def, aggregate],
   );
   const scoringOk = scoringOptions.includes(scoring);
-  const liftLabel = lifts.data?.find((l) => l.key === lift)?.label;
+  const liftLabel = undefined as string | undefined;
   const placeholderName = isCustom
     ? (customChoice?.label ?? 'Custom')
     : isLift
@@ -333,7 +336,7 @@ export function NewChallengePage() {
         endDate: end,
         timezone,
         inviteUserIds: solo ? [] : [...invited],
-        visibility: isPublic && !solo ? 'public' : 'private',
+        visibility: 'private',
         showEvents,
         stake: !solo && stake.trim() ? stake.trim() : undefined,
         teams: !solo && teams ? teamsRequest(teams) : undefined,
@@ -352,19 +355,13 @@ export function NewChallengePage() {
   }
 
   const tilesFor = (group: MetricGroup) => [
-    ...BUILTIN_METRICS.filter((k) => METRICS[k].group === group).map((k) => ({
+    ...LAUNCH_METRICS.filter((k) => METRICS[k].group === group).map((k) => ({
       key: k as Choice,
       label: METRICS[k].label,
       icon: METRICS[k].icon,
     })),
-    ...(group === 'strength'
-      ? [{ key: LIFT as Choice, label: 'One exercise', icon: 'dumbbell' as const }]
-      : []),
     ...(group === 'activity'
       ? [{ key: RACE as Choice, label: 'Speed race', icon: 'timer' as const }]
-      : []),
-    ...(group === 'custom'
-      ? [{ key: CUSTOM as Choice, label: 'Custom', icon: 'plus' as const }]
       : []),
   ];
 
@@ -439,102 +436,165 @@ export function NewChallengePage() {
         </div>
       )}
 
-      {isLift && (
-        <div className="stack" style={{ marginTop: 10 }}>
-          <label className="input">
-            <select
-              value={lift}
-              onChange={(e) => setLift(e.target.value)}
-              aria-label="Exercise"
-              required
-            >
-              <option value="">
-                {lifts.isPending ? 'Loading your exercises…' : 'Choose an exercise'}
-              </option>
-              {lifts.data?.map((l) => (
-                <option key={l.key} value={l.key}>
-                  {l.label} · {l.sessions} {l.sessions === 1 ? 'session' : 'sessions'}
-                </option>
-              ))}
-            </select>
-          </label>
-          {lifts.data?.length === 0 && (
-            <div className="notice">
-              No weighted sets found yet. Connect Liftosaur or Hevy on Data sources, or log sets in
-              SparkyFitness.
-            </div>
-          )}
-          <Seg
-            label="Score on"
-            value={liftKind}
-            onChange={(v) => {
-              setLiftKind(v);
-              const d = metricDef(`${v}x` as MetricKey);
-              if (!d.scoring.includes(scoring)) setScoring(d.scoring[0]!);
-            }}
-            options={[
-              { value: 'lift_max:', label: 'Heaviest set' },
-              { value: 'lift_1rm:', label: 'Est. 1-rep max' },
-              { value: 'lift_e1rm:', label: '1RM gain %' },
-            ]}
-          />
-        </div>
-      )}
-
       {needsTarget && (
         <>
           <div className="lbl">Your target</div>
           <WeightGoalFields value={weightGoal} onChange={setWeightGoal} />
         </>
       )}
+    </>
+  );
 
-      {isCustom && (
-        <div className="stack" style={{ marginTop: 10 }}>
-          <label className="input">
-            <select
-              value={customId}
-              onChange={(e) => setCustomId(e.target.value)}
-              aria-label="Custom metric"
-              required
-            >
-              <option value="">
-                {customMetrics.isPending
-                  ? 'Loading your SparkyFitness metrics…'
-                  : 'Choose a SparkyFitness metric'}
-              </option>
-              {customMetrics.data?.map((m) => (
-                <option key={m.categoryId} value={m.categoryId}>
-                  {m.label}
-                  {m.unit ? ` (${m.unit})` : ''}
-                </option>
-              ))}
-            </select>
-          </label>
-          {customMetrics.data?.length === 0 && (
-            <div className="notice">
-              No custom measurements found. Create one in SparkyFitness under Check-in → Custom
-              measurements.
-            </div>
-          )}
-          <Seg
-            label="Combine days by"
-            value={customAgg}
-            onChange={setCustomAgg}
-            options={[
-              { value: 'sum', label: 'Add up days' },
-              { value: 'avg', label: 'Average days' },
-            ]}
-          />
-          <div className="row card" style={{ padding: '10px 14px' }}>
-            <span className="grow" style={{ fontSize: 14, fontWeight: 600 }}>
-              Lower is better
-            </span>
-            <Toggle checked={customLower} onChange={setCustomLower} label="Lower is better" />
+  const inviteSection = (
+    <>
+      {!solo && (
+        <>
+          <div className="lbl">Invite</div>
+          <div className="row" style={{ flexWrap: 'wrap', gap: 10 }}>
+            {user && <Avatar user={user} size={42} me />}
+            {friends.data?.friends.map((f) => {
+              const on = invited.has(f.id);
+              return (
+                <button
+                  type="button"
+                  key={f.id}
+                  aria-pressed={on}
+                  aria-label={`Invite ${f.displayName}`}
+                  onClick={() =>
+                    setInvited((s) => {
+                      const n = new Set(s);
+                      if (on) n.delete(f.id);
+                      else n.add(f.id);
+                      return n;
+                    })
+                  }
+                  style={{
+                    borderRadius: '50%',
+                    outline: on ? '2px solid var(--volt)' : 'none',
+                    outlineOffset: 2,
+                    color: on ? 'var(--volt)' : undefined,
+                  }}
+                >
+                  <Avatar user={f} size={42} />
+                </button>
+              );
+            })}
           </div>
-        </div>
+          <p className="muted" style={{ fontSize: 12, marginTop: 8 }}>
+            {friends.data?.friends.length ? 'Tap friends to invite them. ' : ''}You can share a link
+            to the challenge once it's created.
+          </p>
+        </>
       )}
     </>
   );
+
+  const dock = (
+    <div className="dock stack">
+      <ErrorBox
+        error={
+          error ??
+          (ruleProblem
+            ? new Error(ruleProblem)
+            : soloProblem
+              ? new Error(soloProblem)
+              : extraProblem
+                ? new Error(extraProblem)
+                : null)
+        }
+      />
+      <button
+        className="btn"
+        disabled={
+          busy ||
+          !!ruleProblem ||
+          !!soloProblem ||
+          !!extraProblem ||
+          !!datesProblem ||
+          !scoringOk ||
+          (isCustom && !customChoice) ||
+          (isLift && !lift) ||
+          (isRace && !raceOk) ||
+          (needsConsent && !solo && !shareHealth) ||
+          (needsTarget && !weightGoal)
+        }
+      >
+        {busy ? <span className="spinner" /> : solo ? 'Start solo challenge' : 'Start challenge'}
+      </button>
+    </div>
+  );
+
+  function applyTemplate(t: ChallengeTemplate) {
+    setMode('versus');
+    choose(t.metric);
+    setScoring(t.scoring);
+    setDuration(t.duration);
+    setName(t.name);
+    setGoal('');
+    setPicked(t);
+  }
+
+  if (!advanced)
+    return (
+      <Screen>
+        <Header title="New challenge" back="/challenges" />
+        <form onSubmit={submit}>
+          {todayQ.data && !todayQ.data.hasSources && <NoSourcesNote />}
+          <div className="lbl">Pick a challenge</div>
+          <div className="stack" role="group" aria-label="Templates" style={{ gap: 8 }}>
+            {CHALLENGE_TEMPLATES.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                className="card row"
+                aria-pressed={picked?.id === t.id}
+                onClick={() => applyTemplate(t)}
+                style={{
+                  textAlign: 'left',
+                  gap: 12,
+                  outline: picked?.id === t.id ? '2px solid var(--volt)' : 'none',
+                }}
+              >
+                <Icon name={metricDef(t.metric).icon} size={26} />
+                <div className="grow">
+                  <div style={{ fontWeight: 800 }}>{t.name}</div>
+                  <small className="muted">{t.blurb}</small>
+                </div>
+              </button>
+            ))}
+          </div>
+          {picked && (
+            <>
+              <p className="muted" style={{ fontSize: 13, marginTop: 12 }}>
+                {dateRange(start, end)}
+                {suggestedShown != null &&
+                  ` · ${effScoring === 'streak' ? 'Daily target' : 'Goal'}: ${suggestedShown.toLocaleString()} ${unitLabel(unit)}`.trimEnd()}
+              </p>
+              {inviteSection}
+              <button
+                type="button"
+                className="btn ghost"
+                style={{ marginTop: 12 }}
+                onClick={() => setAdvanced(true)}
+              >
+                Customize this challenge
+              </button>
+              {dock}
+            </>
+          )}
+          {!picked && (
+            <button
+              type="button"
+              className="btn ghost"
+              style={{ marginTop: 12 }}
+              onClick={() => setAdvanced(true)}
+            >
+              Build your own
+            </button>
+          )}
+        </form>
+      </Screen>
+    );
 
   return (
     <Screen>
@@ -562,7 +622,7 @@ export function NewChallengePage() {
           <span>Name</span>
         </label>
 
-        {METRIC_GROUPS.map((g) => (
+        {METRIC_GROUPS.filter((g) => tilesFor(g.key).length > 0).map((g) => (
           <div key={g.key}>
             <div className="lbl">{g.label}</div>
             <div className="metric-grid" role="group" aria-label={g.label}>
@@ -777,45 +837,7 @@ export function NewChallengePage() {
           </div>
         )}
 
-        {!solo && (
-          <>
-            <div className="lbl">Invite</div>
-            <div className="row" style={{ flexWrap: 'wrap', gap: 10 }}>
-              {user && <Avatar user={user} size={42} me />}
-              {friends.data?.friends.map((f) => {
-                const on = invited.has(f.id);
-                return (
-                  <button
-                    type="button"
-                    key={f.id}
-                    aria-pressed={on}
-                    aria-label={`Invite ${f.displayName}`}
-                    onClick={() =>
-                      setInvited((s) => {
-                        const n = new Set(s);
-                        if (on) n.delete(f.id);
-                        else n.add(f.id);
-                        return n;
-                      })
-                    }
-                    style={{
-                      borderRadius: '50%',
-                      outline: on ? '2px solid var(--volt)' : 'none',
-                      outlineOffset: 2,
-                      color: on ? 'var(--volt)' : undefined,
-                    }}
-                  >
-                    <Avatar user={f} size={42} />
-                  </button>
-                );
-              })}
-            </div>
-            <p className="muted" style={{ fontSize: 12, marginTop: 8 }}>
-              {friends.data?.friends.length ? 'Tap friends to invite them. ' : ''}You can share a
-              link to the challenge once it's created.
-            </p>
-          </>
-        )}
+        {inviteSection}
 
         {!solo && (
           <>
@@ -835,9 +857,7 @@ export function NewChallengePage() {
               <div style={{ fontWeight: 700 }}>Show what counted</div>
               <small className="muted">
                 {showEvents
-                  ? solo
-                    ? 'Open the workouts, sets and fasts behind your progress.'
-                    : 'Participants can open the workouts, sets and fasts behind each score. People can switch this off for themselves in Privacy.'
+                  ? 'Each person can open the workouts behind their own score. Workouts never leave anyone’s phone.'
                   : 'Only totals are shown.'}
               </small>
             </div>
@@ -849,71 +869,10 @@ export function NewChallengePage() {
           <>
             <div className="lbl">Side bet</div>
             <StakeField value={stake} onChange={setStake} />
-            <div className="lbl">Who can join</div>
-            <div className="card stack" style={{ gap: 8 }}>
-              <div className="row">
-                <div className="grow">
-                  <div style={{ fontWeight: 700 }}>Public</div>
-                  <small className="muted">
-                    {isPublic
-                      ? 'Listed in Discover. Anyone with a public profile can join.'
-                      : 'Invite only: friends you pick and people with the link.'}
-                  </small>
-                </div>
-                <Toggle
-                  checked={isPublic}
-                  onChange={setIsPublic}
-                  label="Public challenge"
-                  disabled={user?.visibility !== 'public'}
-                />
-              </div>
-              {user?.visibility !== 'public' && (
-                <small className="muted">
-                  Make your profile public (Profile → Public profile) to start public challenges.
-                </small>
-              )}
-            </div>
           </>
         )}
 
-        <div className="dock stack">
-          <ErrorBox
-            error={
-              error ??
-              (ruleProblem
-                ? new Error(ruleProblem)
-                : soloProblem
-                  ? new Error(soloProblem)
-                  : extraProblem
-                    ? new Error(extraProblem)
-                    : null)
-            }
-          />
-          <button
-            className="btn"
-            disabled={
-              busy ||
-              !!ruleProblem ||
-              !!soloProblem ||
-              !!extraProblem ||
-              !!datesProblem ||
-              !scoringOk ||
-              (isCustom && !customChoice) ||
-              (isLift && !lift) ||
-              (isRace && !raceOk) ||
-              (needsConsent && !solo && !shareHealth) ||
-              (needsTarget && !weightGoal)
-            }
-          >
-            {busy ? (
-              <span className="spinner" />
-            ) : solo ? (
-              'Start solo challenge'
-            ) : (
-              'Start challenge'
-            )}
-          </button>
-        </div>
+        {dock}
       </form>
     </Screen>
   );

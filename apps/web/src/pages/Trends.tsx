@@ -16,14 +16,10 @@ import { SkeletonChart, SkeletonGroup, SkeletonList } from '../components/Skelet
 import { useDisplay } from '../lib/display';
 import { fmtDate, fmtNum } from '../lib/format';
 import { useTrends, useTrendsOverview } from '../lib/queries';
-import { useAuth } from '../lib/auth';
 import { useWorkouts, workoutPath } from '../lib/statsQueries';
 import '../styles/stats.css';
-import { previousIsoWeek, todayIn } from '@gauntlet/shared';
-import { timezone } from '../lib/platform';
 
 export function TrendsPage() {
-  const { mode, user } = useAuth();
   const [range, setRange] = useState<'day' | 'week' | 'month'>('week');
   const [metric, setMetric] = useState<string>('steps');
   const q = useTrends(range, metric);
@@ -65,26 +61,14 @@ export function TrendsPage() {
       : range === 'month'
         ? ['Last 30 days', 'The 30 days before']
         : ['Last 7 days', 'The week before'];
-  const showWorkouts = (metric === 'workouts' || metric === 'lift_volume') && mode !== 'direct';
+  const showWorkouts = metric === 'workouts';
   const workouts = useWorkouts(showWorkouts);
   const rangeName =
     range === 'week' ? 'this week' : range === 'month' ? 'last 30 days' : 'last 7 days';
 
   return (
     <Screen>
-      <Header
-        title="Trends"
-        action={
-          mode !== 'direct' && (
-            <Link
-              to={`/recap/${previousIsoWeek(todayIn(user?.timezone ?? timezone))}`}
-              className="btn secondary sm"
-            >
-              Last week
-            </Link>
-          )
-        }
-      />
+      <Header title="Trends" />
       <Seg
         label="Range"
         value={range}
@@ -264,11 +248,6 @@ export function TrendsPage() {
       )}
 
       <div className="lbl">Personal bests</div>
-      {mode === 'direct' && (
-        <p className="muted" style={{ fontSize: 12, margin: '-4px 0 8px' }}>
-          Based on your last two months.
-        </p>
-      )}
       {t ? (
         <div className="pb">
           {t.personalBests.map((p) => (

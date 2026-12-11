@@ -22,7 +22,7 @@ apps/web/android/capacitor-cordova-android-plugins/
 *.jks
 
 *.jks.b64
-apps/web/dist-direct/
+apps/web/dist-emu/
 deploy/fly/downloads/*
 !deploy/fly/downloads/.gitkeep
 .kotlin/

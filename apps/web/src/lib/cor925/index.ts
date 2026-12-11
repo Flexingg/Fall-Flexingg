@@ -27,20 +27,3 @@ export {
   type Cor925FriendRequest,
   type GauntletGrants,
 } from './friends';
-export {
-  acceptChallengeInvite,
-  createPrivateChallenge,
-  declineChallengeInvite,
-  inviteFriendToChallenge,
-  joinChallengeByCode,
-  leaveOrDeleteChallenge,
-  listMyChallenges,
-  loadChallengeStandings,
-  postChallengeNudge,
-  publishMyChallengeScores,
-  type Cor925Challenge,
-  type CreateChallengeInput,
-  type ParticipantScoreDoc,
-} from './challenges';
-export { syncSaltIntoLocalStore } from './saltSync';
-export { Cor925Backend, type Cor925UserContext } from './Cor925Backend';

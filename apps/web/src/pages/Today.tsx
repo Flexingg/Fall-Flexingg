@@ -1,38 +1,27 @@
 import { Link } from 'react-router';
-import { ChallengeHero, FeedList } from '../components/Feed';
+import { ChallengeHero } from '../components/Feed';
 import { Icon } from '../components/Icon';
 import { RingCard } from '../components/RingCard';
 import { LevelPill } from '../components/TodayBadges';
-import { Avatar, Empty, ErrorBox, Screen } from '../components/ui';
-import { SkeletonCard, SkeletonLine, SkeletonList } from '../components/Skeleton';
+import { Avatar, ErrorBox, Screen } from '../components/ui';
+import { SkeletonCard, SkeletonLine } from '../components/Skeleton';
 import { useAuth } from '../lib/auth';
 import { useSyncNow } from '../lib/freshness';
-import { isNative } from '../lib/platform';
+import { isNative, platform } from '../lib/platform';
 import { fmtInt, fmtQty, timeAgo, unitLabel } from '../lib/format';
-import { useChallenges, useFeed, useToday } from '../lib/queries';
+import { useToday } from '../lib/queries';
 import { useUnreadCount } from '../lib/notifyQueries';
 import { ringsOfToday } from '@gauntlet/shared';
 import '../styles/home.css';
 import '../styles/notify.css';
-import { FastCard } from '../components/FastCard';
 import { TodayCards } from '../components/TodayCards';
-
-const FASTING = new Set<string>(['fast_hours', 'fasts_completed']);
 
 export function TodayPage() {
   const { user, mode } = useAuth();
-  const direct = mode === 'direct';
-  const cor925 = mode === 'cor925';
-  const noServer = direct || cor925;
+  // Trying the app without an account: no friends, challenges or notifications.
+  const noAccount = mode === 'local';
   const today = useToday();
-  const feed = useFeed();
-  const challenges = useChallenges(!noServer);
-  const inFastingChallenge =
-    !noServer &&
-    !!challenges.data?.some(
-      (c) => c.status === 'active' && c.myState === 'joined' && FASTING.has(c.metric),
-    );
-  const unread = useUnreadCount(!noServer);
+  const unread = useUnreadCount(!noAccount);
   const unreadCount = unread.data?.count ?? 0;
   const { busy: syncing, sync } = useSyncNow();
 
@@ -42,7 +31,7 @@ export function TodayPage() {
       <div className="hd">
         <h1>Today</h1>
         <div className="hd-actions">
-          {!noServer && (
+          {!noAccount && (
             <Link
               to="/notifications"
               className="bell-btn"
@@ -56,7 +45,7 @@ export function TodayPage() {
               )}
             </Link>
           )}
-          {!noServer && <LevelPill />}
+          {!noAccount && <LevelPill />}
           <Link to="/me" aria-label="Profile">
             {user && <Avatar user={user} size={36} me />}
           </Link>
@@ -80,24 +69,14 @@ export function TodayPage() {
       )}
 
       <div style={{ marginTop: 12 }}>
-        {direct ? (
+        {noAccount ? (
           <Link to="/challenges" className="hero calm">
             <div className="badge">
               <Icon name="trophy" />
             </div>
             <div className="grow">
               <small>Friends &amp; challenges</small>
-              <b>Connect a Gauntlet server</b>
-            </div>
-          </Link>
-        ) : cor925 ? (
-          <Link to="/challenges" className="hero calm">
-            <div className="badge">
-              <Icon name="trophy" />
-            </div>
-            <div className="grow">
-              <small>Private challenges</small>
-              <b>Open your challenges</b>
+              <b>Sign in to compete</b>
             </div>
           </Link>
         ) : today.data?.featured ? (
@@ -115,12 +94,10 @@ export function TodayPage() {
         ) : null}
       </div>
 
-      {!noServer && <TodayCards />}
-
-      {inFastingChallenge && <FastCard />}
+      {!noAccount && <TodayCards />}
 
       <div className="lbl">
-        <span>{noServer ? 'Today' : 'Recent from your crew'}</span>
+        <span>Today</span>
         <button
           onClick={() => void sync()}
           disabled={syncing}
@@ -132,81 +109,37 @@ export function TodayPage() {
           {syncing ? 'Syncing…' : `Synced ${timeAgo(today.data?.lastSyncedAt)}`}
         </button>
       </div>
-      {noServer ? (
-        <div className="list">
-          {m.map((x) => (
-            <div key={x.key} className="item" style={{ minHeight: 52 }}>
-              <span className="grow t">{x.label}</span>
-              <span className="v num">
-                {x.value == null
-                  ? '–'
-                  : x.key === 'distance'
-                    ? fmtQty(x.value, x.unit, 1, false)
-                    : fmtInt(x.value)}
-                {x.unit && x.value != null ? ` ${unitLabel(x.unit)}` : ''}
-              </span>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <>
-          <ErrorBox error={feed.error} />
-          {feed.isPending ? (
-            <SkeletonList rows={3} />
-          ) : feed.data?.length ? (
-            <FeedList events={feed.data} />
-          ) : (
-            <div className="list">
-              <Empty title="Quiet in here">
-                Add friends and start a challenge. Their workouts show up here.
-                <div style={{ marginTop: 14 }}>
-                  <Link
-                    to="/friends"
-                    className="btn secondary sm"
-                    style={{ display: 'inline-flex' }}
-                  >
-                    Find friends
-                  </Link>
-                </div>
-              </Empty>
-            </div>
-          )}
-        </>
-      )}
+      <div className="list">
+        {m.map((x) => (
+          <div key={x.key} className="item" style={{ minHeight: 52 }}>
+            <span className="grow t">{x.label}</span>
+            <span className="v num">
+              {x.value == null
+                ? '–'
+                : x.key === 'distance'
+                  ? fmtQty(x.value, x.unit, 1, false)
+                  : fmtInt(x.value)}
+              {x.unit && x.value != null ? ` ${unitLabel(x.unit)}` : ''}
+            </span>
+          </div>
+        ))}
+      </div>
     </Screen>
   );
 }
 
-/** New accounts have nothing feeding them yet: point them at the quickest ways to fix that. */
+/** Nothing has come in from the phone yet: point at Health Connect / Apple Health. */
 function ConnectSourceHero() {
-  const quick = [
-    ...(isNative ? [{ label: 'Health Connect', to: '/sources#health-connect' }] : []),
-    { label: 'Garmin', to: '/sources#garmin' },
-    { label: 'Strava', to: '/sources#strava' },
-    { label: 'More apps', to: '/sources' },
-  ];
+  const name = platform === 'ios' ? 'Apple Health' : 'Health Connect';
   return (
-    <div className="hero stack" style={{ alignItems: 'stretch', marginBottom: 12 }}>
-      <Link to="/sources" className="row" style={{ gap: 14 }}>
-        <div className="badge">
-          <Icon name="link" />
-        </div>
-        <div className="grow">
-          <small>No data coming in yet</small>
-          <b>Connect your first data source</b>
-        </div>
-      </Link>
-      <p style={{ fontSize: 13, lineHeight: 1.45, opacity: 0.85 }}>
-        Gauntlet scores what your watch, phone or fitness app records. Link one and your steps,
-        workouts and more show up here within minutes.
-      </p>
-      <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
-        {quick.map((q) => (
-          <Link key={q.label} to={q.to} className="chip-dark">
-            {q.label}
-          </Link>
-        ))}
+    <Link to="/sources" className="hero" style={{ marginBottom: 12 }}>
+      <div className="badge">
+        <Icon name="link" />
       </div>
-    </div>
+      <div className="grow">
+        <small>No data coming in yet</small>
+        <b>{isNative ? `Turn on ${name}` : 'Open Gauntlet on your phone'}</b>
+      </div>
+    </Link>
   );
 }

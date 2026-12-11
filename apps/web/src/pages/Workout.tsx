@@ -22,7 +22,8 @@ export function WorkoutPage() {
       {q.error instanceof ApiError && q.error.status === 404 ? (
         <div className="list">
           <Empty title="Workout not available">
-            It may be older than SparkyFitness keeps, or its owner keeps workouts private.
+            It may have been removed from your phone's health data. Friends' workouts stay on their
+            phones.
           </Empty>
         </div>
       ) : (

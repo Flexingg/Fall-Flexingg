@@ -147,11 +147,7 @@ export async function updateGauntletGrants(
   });
 }
 
-export async function removeFriend(
-  db: Firestore,
-  myUid: string,
-  friendUid: string,
-): Promise<void> {
+export async function removeFriend(db: Firestore, myUid: string, friendUid: string): Promise<void> {
   await deleteDoc(doc(db, 'users', friendUid, 'friends', myUid)).catch(() => {});
   await deleteDoc(doc(db, 'users', myUid, 'friends', friendUid));
 }
@@ -178,9 +174,7 @@ export async function listIncomingFriendRequests(
   db: Firestore,
   myUid: string,
 ): Promise<Cor925FriendRequest[]> {
-  const snap = await getDocs(
-    query(collection(db, 'friendRequests'), where('to', '==', myUid)),
-  );
+  const snap = await getDocs(query(collection(db, 'friendRequests'), where('to', '==', myUid)));
   return snap.docs.map((d) => {
     const data = d.data();
     return {

@@ -1,15 +1,14 @@
-# On every GitHub release: build + sign the Android APK and attach it to the release. A self-hosted
-# Gauntlet server with GITHUB_RELEASES_REPO set picks it up from there (web download and in-app
-# updates). Deploying the backend to Fly.io is optional: Run workflow with "Deploy to Fly.io" ticked.
+# On every GitHub release: build and sign the Android app bundle (for Google Play) and APKs, and
+# attach them to the release.
 #
 # New release without the GitHub UI: Actions -> Release -> Run workflow with a tag that doesn't exist
 # yet (e.g. v0.2.0). It builds the selected branch, then creates the tag and release and attaches the
-# APK. With an existing release/tag it rebuilds that one.
+# files. With an existing release/tag it rebuilds that one.
 #
-# Dry run: Actions -> Release -> Run workflow with the tag left empty builds a signed APK from the
+# Dry run: Actions -> Release -> Run workflow with the tag left empty builds a signed bundle from the
 # selected branch as "dev-<sha>", without touching any GitHub release.
 #
-# One-time setup: see deploy/fly/README.md.
+# One-time setup: scripts/make-keystore.sh, then the ANDROID_* secrets (see docs/launch-plan.md).
 name: Release
 
 on:
@@ -21,16 +20,12 @@ on:
         description: 'Release tag, e.g. v0.2.0. A new tag creates the release from the selected branch after a successful build; an existing one is rebuilt. Leave empty for a dry run (no release is touched).'
         required: false
         default: ''
-      deploy:
-        description: Deploy to Fly.io after building
-        type: boolean
-        default: false
 
 permissions:
   contents: write
 
 concurrency:
-  group: release-fly
+  group: release
   cancel-in-progress: false
 
 jobs:
@@ -98,30 +93,9 @@ jobs:
           [ -n "$KEY_ALIAS" ]  || missing+=("secret ANDROID_KEY_ALIAS")
           [ -n "$KEY_PW" ]     || missing+=("secret ANDROID_KEY_PASSWORD")
           if [ ${#missing[@]} -gt 0 ]; then
-            echo "::error::Missing: ${missing[*]}. A release APK must be signed with the same key every time, or phones can't update it in place. Run scripts/make-keystore.sh and see deploy/fly/README.md."
+            echo "::error::Missing: ${missing[*]}. A release APK must be signed with the same key every time, or phones can't update it in place. Run scripts/make-keystore.sh."
             exit 1
           fi
-
-      - name: Work out the addresses the app uses
-        env:
-          PREFIX: ${{ vars.FLY_APP_PREFIX }}
-          G_URL: ${{ vars.GAUNTLET_PUBLIC_URL }}
-          S_URL: ${{ vars.SPARKY_PUBLIC_URL }}
-        run: |
-          # Defaults follow deploy/fly/common.sh: <prefix>.fly.dev and <prefix>-sparky.fly.dev.
-          if [ -z "$G_URL" ] && [ -n "$PREFIX" ]; then G_URL="https://$PREFIX.fly.dev"; fi
-          if [ -z "$S_URL" ] && [ -n "$PREFIX" ]; then S_URL="https://$PREFIX-sparky.fly.dev"; fi
-          for u in "$G_URL" "$S_URL"; do
-            case "$u" in https://*) ;; '') ;; *) echo "::error::Public URLs must start with https:// (got $u)"; exit 1;; esac
-          done
-          [ -n "$G_URL" ] || echo "::warning::No GAUNTLET_PUBLIC_URL or FLY_APP_PREFIX: the APK will ask for a server address."
-          host="${G_URL#https://}"; host="${host%%/*}"
-          {
-            echo "VITE_API_URL=${G_URL%/}"
-            echo "VITE_SPARKY_URL=${S_URL%/}"
-            if [ -n "$host" ]; then echo "GAUNTLET_LINK_HOST=$host"; fi
-          } >> "$GITHUB_ENV"
-          echo "App uses Gauntlet: ${G_URL:-<asks>}  SparkyFitness: ${S_URL:-<asks>}"
 
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
@@ -184,7 +158,7 @@ jobs:
       - name: Create the release
         id: create
         if: needs.meta.outputs.publish == 'true' && needs.meta.outputs.create == 'true'
-        # A refused token must not stop the deploy of a build that already passed; it is reported below.
+        # A refused token must not fail a build that already passed; it is reported below.
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -203,7 +177,7 @@ jobs:
       - name: Warn when the GitHub release could not be written
         if: steps.create.outcome == 'failure' || steps.attach.outcome == 'failure'
         run: |
-          echo "::warning::The build is fine and will deploy, but GitHub refused to create or update release $TAG (HTTP 403 means the Actions token cannot write contents: Settings > Actions > General > Workflow permissions > Read and write). The APK and AAB are in this run's artifacts."
+          echo "::warning::The build is fine, but GitHub refused to create or update release $TAG (HTTP 403 means the Actions token cannot write contents: Settings > Actions > General > Workflow permissions > Read and write). The APK and AAB are in this run's artifacts."
 
       - uses: actions/upload-artifact@v4
         with:
@@ -212,58 +186,3 @@ jobs:
             dist/*.apk
             dist/*.aab
           if-no-files-found: error
-
-  deploy:
-    name: Deploy to Fly.io
-    needs: [meta, apk]
-    if: inputs.deploy
-    runs-on: ubuntu-24.04
-    env:
-      TAG: ${{ needs.meta.outputs.version }}
-      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
-      FLY_APP_PREFIX: ${{ vars.FLY_APP_PREFIX }}
-      GAUNTLET_PUBLIC_URL: ${{ vars.GAUNTLET_PUBLIC_URL }}
-      SPARKY_PUBLIC_URL: ${{ vars.SPARKY_PUBLIC_URL }}
-      SPARKY_ADMIN_EMAIL: ${{ vars.SPARKY_ADMIN_EMAIL }}
-      ASSETLINKS_SHA256: ${{ needs.apk.outputs.fingerprint }}
-      OAUTH_STRAVA_CLIENT_ID: ${{ secrets.OAUTH_STRAVA_CLIENT_ID }}
-      OAUTH_STRAVA_CLIENT_SECRET: ${{ secrets.OAUTH_STRAVA_CLIENT_SECRET }}
-      OAUTH_FITBIT_CLIENT_ID: ${{ secrets.OAUTH_FITBIT_CLIENT_ID }}
-      OAUTH_FITBIT_CLIENT_SECRET: ${{ secrets.OAUTH_FITBIT_CLIENT_SECRET }}
-      OAUTH_OURA_CLIENT_ID: ${{ secrets.OAUTH_OURA_CLIENT_ID }}
-      OAUTH_OURA_CLIENT_SECRET: ${{ secrets.OAUTH_OURA_CLIENT_SECRET }}
-      OAUTH_POLAR_CLIENT_ID: ${{ secrets.OAUTH_POLAR_CLIENT_ID }}
-      OAUTH_POLAR_CLIENT_SECRET: ${{ secrets.OAUTH_POLAR_CLIENT_SECRET }}
-    steps:
-      - name: Check configuration
-        run: |
-          missing=()
-          [ -n "$FLY_API_TOKEN" ]  || missing+=("secret FLY_API_TOKEN")
-          [ -n "$FLY_APP_PREFIX" ] || missing+=("variable FLY_APP_PREFIX")
-          if [ ${#missing[@]} -gt 0 ]; then
-            echo "::error::Missing: ${missing[*]}. See deploy/fly/README.md, then run the Fly setup workflow once."; exit 1
-          fi
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ needs.meta.outputs.ref }}
-      - uses: actions/download-artifact@v4
-        with:
-          name: gauntlet-apk
-          path: apk
-      - name: Put the APK into the Gauntlet image
-        run: |
-          # Built here rather than passed as a job output: GitHub drops outputs that contain the
-          # text of a secret, and the signing key alias ("gauntlet") is part of this name.
-          FILE="gauntlet-${TAG}.apk"
-          D=deploy/fly/downloads
-          cp "apk/$FILE" "$D/$FILE"
-          cp "apk/$FILE" "$D/gauntlet-latest.apk"
-          printf '{"version":"%s","builtAt":"%s","sha256":"%s","file":"%s","sizeBytes":%s}\n' \
-            "$TAG" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(sha256sum "$D/$FILE" | cut -d' ' -f1)" \
-            "$FILE" "$(stat -c %s "$D/$FILE")" > "$D/latest.json"
-          cat "$D/latest.json"
-      - uses: superfly/flyctl-actions/setup-flyctl@master
-      - name: Deploy
-        env:
-          EXPECT_APK_VERSION: ${{ needs.meta.outputs.version }}
-        run: deploy/fly/deploy.sh
