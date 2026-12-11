@@ -73,6 +73,13 @@ jobs:
       - name: Deploy to Firebase Hosting
         if: steps.cfg.outputs.ready == 'true'
         run: npx -y firebase-tools@14 deploy --only hosting:gauntlet --project cor-1-9-25 --non-interactive
+      # Build before the CLI starts: it looks for the Functions SDK in apps/functions/lib before its
+      # own predeploy has created that folder, and fails if it isn't there yet.
+      - name: Build Cloud Functions
+        if: steps.cfg.outputs.ready == 'true' && vars.DEPLOY_FUNCTIONS != 'false'
+        run: |
+          pnpm --filter @gauntlet/functions build
+          npm --prefix apps/functions/lib install --omit=dev --no-audit --no-fund
       - name: Deploy Cloud Functions
         if: steps.cfg.outputs.ready == 'true' && vars.DEPLOY_FUNCTIONS != 'false'
         run: npx -y firebase-tools@14 deploy --only functions:gauntlet --project cor-1-9-25 --force --non-interactive
