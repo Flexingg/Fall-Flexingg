@@ -113,7 +113,7 @@ See the bottom of this file; each phase step is ticked as it lands.
 - [x] Phase 1.1 Remove the self-hosted stack
 - [x] Phase 1.2 Health data into the on-phone store
 - [x] Phase 1.3 Local data layer for every screen (see "Not yet on the phone" below)
-- [ ] Phase 1.4 Firestore schema, rules, rules tests (in `Flexingg/cor925`)
+- [x] Phase 1.4 Firestore rules and rules tests (Flexingg/cor925#8; deploy with `npm run deploy:rules`)
 - [x] Phase 1.5 Green build: typecheck, unit tests, web build and the new end-to-end tests pass. The
       Android build runs in CI (`.github/workflows/ci.yml`).
 
