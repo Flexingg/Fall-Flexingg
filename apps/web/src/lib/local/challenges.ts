@@ -18,7 +18,6 @@ import {
   maxDate,
   metricDef,
   metricTitle,
-  minDate,
   needsHealthConsent,
   needsWeightGoal,
   progressSeries,
@@ -50,6 +49,10 @@ import {
   type StakeInfo,
   type StandingRow,
   type TeamScoring,
+  LATE_DAYS,
+  scoreSeries,
+  storedChallengeStatus,
+  storedScoringRules,
 } from '@gauntlet/shared';
 import {
   arrayRemove,
@@ -77,8 +80,7 @@ import { getUsers, publicUser, rememberUser } from './users';
 
 const MAX_DAYS = 366;
 const PROGRESS_LINES = 7;
-/** Days after the end that late numbers (a watch that synced late) still count. */
-export const LATE_DAYS = 2;
+export { LATE_DAYS };
 
 export interface TeamDef {
   name: string;
@@ -185,30 +187,11 @@ export async function getScores(ch: ChallengeDoc): Promise<ScoreDoc[]> {
 
 export const challengeToday = (ch: Pick<ChallengeDoc, 'timezone'>) => todayIn(ch.timezone);
 
-export function challengeStatus(ch: ChallengeDoc): ChallengeStatus {
-  const t = challengeToday(ch);
-  if (t < ch.startDate) return 'upcoming';
-  if (t > ch.endDate) return 'completed';
-  return 'active';
-}
+export const challengeStatus = (ch: ChallengeDoc): ChallengeStatus => storedChallengeStatus(ch);
 
-export function scoringRules(ch: ChallengeDoc): ScoringRules {
-  return {
-    scoring: ch.scoring,
-    aggregate: ch.aggregate,
-    lowerIsBetter: ch.lowerIsBetter,
-    goal: ch.goal,
-    startDate: ch.startDate,
-    endDate: ch.endDate,
-    asOf: minDate(maxDate(challengeToday(ch), ch.startDate), ch.endDate),
-  };
-}
+export const scoringRules = (ch: ChallengeDoc): ScoringRules => storedScoringRules(ch);
 
-const seriesOf = (scores: ScoreDoc[]) =>
-  scores.map((s) => ({
-    userId: s.uid,
-    days: Object.entries(s.daily).map(([date, value]) => ({ date, value })),
-  }));
+const seriesOf = (scores: ScoreDoc[]) => scoreSeries(scores);
 
 /** This person's own settings for a challenge (their weight target), kept with their prefs. */
 export async function myParams(challengeId: string): Promise<ParticipantParams | null> {
