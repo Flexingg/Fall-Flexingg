@@ -14,6 +14,7 @@ import { useAuth } from './lib/auth';
 import { useDisplay } from './lib/display';
 import { syncHealthConnectIfDue } from './lib/health';
 import { publishScores } from './lib/local/scores';
+import { configureBackground } from './lib/background';
 import { invalidateSyncedData } from './lib/syncedData';
 import { isNative } from './lib/platform';
 import { NeedsAccount } from './components/NeedsAccount';
@@ -168,6 +169,8 @@ function NativeBridge() {
       syncHealthConnectIfDue()
         .then(async (sent) => {
           await publishScores().catch(() => undefined);
+          // The background job keeps going from here once the app is closed.
+          await configureBackground();
           if (sent) await invalidateSyncedData(qc);
         })
         .catch(() => undefined);

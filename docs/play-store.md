@@ -50,6 +50,7 @@ GitHub release.
   - `READ_WEIGHT` — Display personal weight trends on-device and compute `% of personal goal reached` locally for weight-goal challenges (raw weight never leaves the device).
   - `READ_HYDRATION`, `READ_NUTRITION` — Display personal water and food-calorie trends on-device and score opt-in water or calories-eaten challenges.
   - `READ_HEALTH_DATA_HISTORY` — Optional user-initiated history backfill for personal trends and badges.
+  - `READ_HEALTH_DATA_IN_BACKGROUND` — Optional ("Keep challenges fresh" in Data sources): about every 30 minutes, reads only today's and yesterday's step, distance, active-calorie and floor totals for challenges the user has joined, and updates their daily score in those challenges, so friends' standings stay current while the app is closed.
 
 ## 3. Data Safety Form
 

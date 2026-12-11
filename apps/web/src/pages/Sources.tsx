@@ -10,12 +10,13 @@ import { healthAvailable, requestHealthAccess, syncHealthConnect } from '../lib/
 import { isNative, platform } from '../lib/platform';
 import { useToday } from '../lib/queries';
 import { SyncNowCard } from '../components/SyncNowCard';
+import { BackgroundSyncCard } from '../components/BackgroundSyncCard';
 import { updateSettings } from '../lib/session';
 
 /** Where your numbers come from: Health Connect (Android) or Apple Health (iPhone), read on the phone. */
 export function SourcesPage() {
   const today = useToday();
-  const { user, setUser } = useAuth();
+  const { user, setUser, mode } = useAuth();
   const [error, setError] = useState<unknown>(null);
   const [hc, setHc] = useState<{ available: boolean; reason?: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -95,6 +96,9 @@ export function SourcesPage() {
       </div>
 
       {isNative && <SyncNowCard lastSyncedAt={today.data?.lastSyncedAt} />}
+      {isNative && user?.settings.healthConnectSync && (
+        <BackgroundSyncCard cloud={mode === 'cloud'} />
+      )}
 
       {isNative && platform === 'android' && (
         <div className="list" style={{ marginTop: 10 }}>

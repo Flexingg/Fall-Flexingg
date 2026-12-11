@@ -86,6 +86,12 @@ cd apps/web/android && ./gradlew assembleDebug        # or bundleRelease for Goo
   the app.
 - Health Connect: read-only, and only the 12 types behind the metrics above (see `ACCESS_GROUPS` in
   `apps/web/src/lib/healthRecords.ts` and the manifest). Gauntlet reads when it is opened or resumed.
+- **Background job** (`android/app/src/main/java/cc/randalls/gauntlet/background`, Kotlin, driven
+  by `src/lib/background.ts`): with "Keep challenges fresh" on, it raises step, distance, calorie
+  and floor totals in running challenges every ~30 minutes with the app closed; with phone
+  notifications on, it shows new items from the Cloud Functions' inbox. It signs in with the
+  account's Firebase refresh token, kept in the app's private storage, and calls Firestore over
+  HTTPS under the same security rules.
 - **History import** (Data sources → Import history) reads Health Connect's older data on the phone
   (needs the "past data" permission, otherwise it stops at 30 days).
 - **Widget and Wear OS.** The app publishes a small snapshot of Today every time it refreshes. The

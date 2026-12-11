@@ -136,9 +136,10 @@ See the bottom of this file; each phase step is ticked as it lands.
       Scheduler Admin roles (or set the repository variable `DEPLOY_FUNCTIONS=false` until then).
       The Web workflow then deploys the functions with Hosting. By hand:
       `pnpm --filter @gauntlet/functions build && npx firebase-tools deploy --only functions:gauntlet`.
-- [ ] Phase 2.2 Push on the phone: register the device's Cloud Messaging token in
-      `users/{uid}/apps/gauntlet/devices/{token}`. Needs `google-services.json` (Android) and an APNs
-      key (iOS) from the Firebase console.
+- [ ] Phase 2.2 Instant push: register the device's Cloud Messaging token in
+      `users/{uid}/apps/gauntlet/devices/{token}` (the functions already send to it). Needs
+      `google-services.json` (Android) and an APNs key (iOS). Until then Android shows inbox
+      notifications from the background job (Phase 3.1), up to ~30 minutes late.
 - [ ] Phase 2.3 Weekly recap and the activity feed from functions.
 
 - [x] Phase 6.1 New-user path: an invite link sends a signed-out visitor to a welcome that says
@@ -149,6 +150,14 @@ See the bottom of this file; each phase step is ticked as it lands.
 - [x] Phase 6.3 Five templates (Step Week, Weekend Warrior, 10K-a-Day Streak, Sleep Champion,
       100 km Race): pick one, pick friends, start. The full builder is behind "Build your own" /
       "Customize". (Public challenges and Discover are gone, so the "Public" switch went too.)
+- [x] Phase 3.1 Android background job (`android/.../background`, `src/lib/background.ts`): about
+      every 30 minutes with the app closed it raises today's and yesterday's steps, distance, active
+      calories and floors in running challenges straight from Health Connect (only upwards; opening
+      the app publishes the exact figures with the chosen source apps), and shows new inbox
+      notifications. Both are switches: "Keep challenges fresh" (Data sources, asks Health Connect
+      for background reads) and "Phone notifications" (Notifications). No Google services or
+      `google-services.json` needed. It replaces the old server-polling job.
+- [ ] Phase 3.2 iPhone: HealthKit background delivery (with Phase 4).
 - [ ] Phase 6.4 First-run tour of Today and the iPhone App Store link (once the iOS app exists).
 
 ### Not yet on the phone
@@ -159,8 +168,8 @@ show a "later version" message:
 - Badges and levels (the badge engine moves to the phone; earned badges sync through Firestore).
 - Weekly recap, month and year in review, the activity heatmap and "compare with a friend".
 - The activity feed with comments and reactions (Phase 2 writes feed items from Cloud Functions).
-- Phone notifications (Phase 2.2). The bell inside the app works: it shows what the Cloud Functions
-  delivered, plus what the phone can work out itself (friend requests, invites, finished
-  challenges).
+- Instant phone notifications (Phase 2.2). Android shows them from the background job within ~30
+  minutes; the bell inside the app shows what the Cloud Functions delivered, plus what the phone
+  can work out itself (friend requests, invites, finished challenges).
 - Friends' workout details under Show Events: workouts never leave a phone, so only your own show.
 - An owner moving other people between teams or shuffling teams (each person picks their own).

@@ -9,6 +9,9 @@ buildscript {
     dependencies {
         classpath 'com.android.tools.build:gradle:8.13.0'
         classpath 'com.google.gms:google-services:4.4.4'
+        // Kotlin for the background job (app/src/main/java/.../background); same version as the
+        // Health Connect plugin's, so Gradle loads it once.
+        classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.20'
 
         // NOTE: Do not place your application dependencies here; they belong
         // in the individual module build.gradle files

@@ -1,51 +1,44 @@
 /**
- * Turning notifications on for this device.
- * Until the Cloud Functions that send pushes exist (launch plan, phase 2), phone notifications are
- * off: the bell in the app is built on the phone from friends' requests and challenge changes.
+ * Turning notifications on for this device. In the Android app, the background job
+ * (lib/background.ts) shows what the Cloud Functions put in the inbox: no Google services needed.
+ * Browsers have no push yet; the bell in the app shows everything.
  */
-import { registerPlugin } from '@capacitor/core';
 import { api, post } from './api';
-import { isNative, WEB_ORIGIN } from './platform';
+import {
+  GauntletBackground,
+  hasBackgroundJob,
+  setBackgroundPref,
+  stopBackground,
+} from './background';
+import { isNative } from './platform';
 
 // ---------- Android app ----------
 
-interface GauntletPushPlugin {
-  status(): Promise<{ enabled: boolean; permission: 'granted' | 'denied' | 'prompt' }>;
-  /** Asks for the Android 13+ notification permission (granted at once on older versions). */
-  requestPermission(): Promise<{ granted: boolean }>;
-  /** Saves the server and device token on the phone and starts the background job. */
-  enable(opts: { serverUrl: string; token: string }): Promise<void>;
-  /** Stops the job and forgets the token; returns it so the server can drop the device. */
-  disable(): Promise<{ token: string | null }>;
-}
-const GauntletPush = registerPlugin<GauntletPushPlugin>('GauntletPush');
-
-/** Phone notifications arrive with phase 2 (Firebase Cloud Messaging). */
-export const hasNativePush = false as boolean;
+export const hasNativePush = hasBackgroundJob;
 
 export async function nativePushStatus(): Promise<{ enabled: boolean; blocked: boolean }> {
-  const s = await GauntletPush.status();
-  return { enabled: s.enabled, blocked: s.permission === 'denied' };
+  const s = await GauntletBackground.status();
+  return {
+    enabled: s.configured && s.notifications && s.notificationPermission === 'granted',
+    blocked: s.notificationPermission === 'denied',
+  };
 }
 
 /** Returns false when the person said no to Android's permission prompt. */
 export async function enableNativePush(): Promise<boolean> {
-  const { granted } = await GauntletPush.requestPermission();
+  const { granted } = await GauntletBackground.requestNotifications();
   if (!granted) return false;
-  const { token } = await post<{ token: string }>('/api/push/device', { label: 'Android app' });
-  await GauntletPush.enable({ serverUrl: WEB_ORIGIN, token });
+  await setBackgroundPref('phoneNotifications', true);
   return true;
 }
 
 export async function disableNativePush(): Promise<void> {
-  const { token } = await GauntletPush.disable();
-  if (token) await post('/api/push/device/revoke', { token }).catch(() => undefined);
+  await setBackgroundPref('phoneNotifications', false);
 }
 
-/** Sign-out: stop phone notifications for this account (best effort, never blocks signing out). */
+/** Sign-out: the background job forgets this account (best effort, never blocks signing out). */
 export async function stopNativePushOnSignOut(): Promise<void> {
-  if (!hasNativePush) return;
-  await disableNativePush().catch(() => undefined);
+  await stopBackground();
 }
 
 // ---------- Browsers ----------

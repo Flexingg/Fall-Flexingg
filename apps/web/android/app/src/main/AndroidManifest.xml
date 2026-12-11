@@ -203,7 +203,7 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
 
-    <!-- Phone notifications (GauntletPushPlugin): Android 13+ asks the person when they turn them on. -->
+    <!-- Phone notifications (background/BackgroundPlugin): Android 13+ asks when they are turned on. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!--
@@ -237,6 +237,8 @@
     <uses-permission android:name="android.permission.health.READ_HYDRATION" />
     <uses-permission android:name="android.permission.health.READ_NUTRITION" />
     <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_HISTORY" />
+    <!-- The background job (background/BackgroundWorker) keeps running challenges fresh. -->
+    <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
 
     <!-- The health plugin also declares write access; Gauntlet never writes, so those are removed. -->
     <uses-permission android:name="android.permission.health.WRITE_STEPS" tools:node="remove" />

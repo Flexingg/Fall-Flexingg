@@ -88,7 +88,7 @@ function PushControl() {
         note={
           blocked
             ? 'Notifications are blocked for Gauntlet. Allow them in your phone’s app settings, then try again.'
-            : 'Gauntlet checks for news every 15 minutes or so, even when the app is closed. No Google services involved.'
+            : 'Gauntlet checks for news about every 30 minutes, even when the app is closed.'
         }
       />
     );
@@ -107,7 +107,7 @@ function PushControl() {
       <PushCard
         title="Browser notifications"
         unavailable
-        note="Push isn’t set up on this server yet. The person who runs it can turn it on (see VAPID_PUBLIC_KEY in the README). Your list below still works."
+        note="Notifications reach your phone through the Gauntlet app. In the browser, the list below has everything."
       />
     );
 
