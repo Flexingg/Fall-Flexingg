@@ -1,0 +1,65 @@
+# Deploys the web app to Firebase Hosting (site gauntlet-cor925 in the Cor925 project, served at
+# https://gauntlet.cor925.com) from the default branch, or by hand: Actions -> Web -> Run workflow.
+#
+# One-time setup (docs/launch-plan.md, Phase 5):
+#   - Firebase console, project cor-1-9-25: Hosting -> Add another site "gauntlet-cor925", then
+#     connect the custom domain gauntlet.cor925.com. Authentication -> Settings -> Authorized
+#     domains: add gauntlet.cor925.com.
+#   - Secret FIREBASE_SERVICE_ACCOUNT: a service-account key JSON with the Firebase Hosting Admin role.
+#   - Variables ANDROID_CERT_SHA256 (and later APPLE_TEAM_ID) so invite links open the app
+#     (scripts/well-known.sh).
+name: Web
+
+on:
+  push:
+  workflow_dispatch:
+
+concurrency:
+  group: web-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check configuration
+        id: cfg
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$SA" ]; then
+            echo "::warning::No FIREBASE_SERVICE_ACCOUNT secret: the web app was not deployed. See the top of .github/workflows/web.yml."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.cfg.outputs.ready == 'true'
+      - uses: pnpm/action-setup@v4
+        if: steps.cfg.outputs.ready == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.cfg.outputs.ready == 'true'
+        with:
+          node-version: 22
+          cache: pnpm
+      - if: steps.cfg.outputs.ready == 'true'
+        run: pnpm install --frozen-lockfile
+      - name: Build
+        if: steps.cfg.outputs.ready == 'true'
+        run: pnpm --filter @gauntlet/web build
+      - name: App links
+        if: steps.cfg.outputs.ready == 'true'
+        env:
+          ANDROID_CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+        run: scripts/well-known.sh apps/web/dist
+      - name: Deploy to Firebase Hosting
+        if: steps.cfg.outputs.ready == 'true'
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: cor-1-9-25
+          target: gauntlet
+          channelId: live

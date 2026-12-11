@@ -740,9 +740,7 @@ export function NewChallengePage() {
               <div style={{ fontWeight: 700 }}>Show what counted</div>
               <small className="muted">
                 {showEvents
-                  ? solo
-                    ? 'Open the workouts, sets and fasts behind your progress.'
-                    : 'Participants can open the workouts, sets and fasts behind each score. People can switch this off for themselves in Privacy.'
+                  ? 'Each person can open the workouts behind their own score. Workouts never leave anyone’s phone.'
                   : 'Only totals are shown.'}
               </small>
             </div>

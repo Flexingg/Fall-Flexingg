@@ -12,7 +12,7 @@
     "test": "vitest run --passWithNoTests --exclude 'e2e/**' --exclude 'node_modules/**'",
     "icons": "node scripts/gen-icons.mjs",
     "e2e": "playwright test",
-    "cap:sync": "vite build && cap sync",
+    "cap:sync": "vite build --mode native && cap sync",
     "android:open": "cap open android"
   },
   "dependencies": {

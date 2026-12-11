@@ -1,0 +1,12 @@
+{
+  "projects": {
+    "default": "cor-1-9-25"
+  },
+  "targets": {
+    "cor-1-9-25": {
+      "hosting": {
+        "gauntlet": ["gauntlet-cor925"]
+      }
+    }
+  }
+}

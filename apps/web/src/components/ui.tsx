@@ -243,8 +243,8 @@ export function NoSourcesNote() {
 export function ShowEventsNotice() {
   return (
     <small className="muted" style={{ lineHeight: 1.45 }}>
-      Show Events is on: the workouts that count toward your score are visible to the other
-      participants. Turn this off any time under Data sources → Privacy.
+      Show Events is on: you can open the workouts behind your own score. Only your daily score is
+      shared; your workouts stay on your phone.
     </small>
   );
 }

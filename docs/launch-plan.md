@@ -117,6 +117,13 @@ See the bottom of this file; each phase step is ticked as it lands.
 - [x] Phase 1.5 Green build: typecheck, unit tests, web build and the new end-to-end tests pass. The
       Android build runs in CI (`.github/workflows/ci.yml`).
 
+- [x] Phase 5 code: Firebase Hosting config (`firebase.json`, target `gauntlet` → site
+      `gauntlet-cor925`), the Web deploy workflow, app-link files from `scripts/well-known.sh`, and the
+      cor925.com privacy page updated (Flexingg/cor925#8).
+- [ ] Phase 5 setup (yours, in the Firebase console): add the Hosting site `gauntlet-cor925`, connect
+      `gauntlet.cor925.com`, add it to Authentication → Authorized domains, then set the
+      `FIREBASE_SERVICE_ACCOUNT` secret and the `ANDROID_CERT_SHA256` variable on this repository.
+
 ### Not yet on the phone
 
 These screens worked on the server and come back in later phases. Until then they are hidden or
