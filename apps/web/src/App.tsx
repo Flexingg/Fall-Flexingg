@@ -91,6 +91,12 @@ function Private({ children }: { children: ReactNode }) {
   return children;
 }
 
+/** Signed in on the welcome screen: back to where they were headed (an invite link), or Today. */
+function AfterSignIn() {
+  const next = (useLocation().state as { next?: string } | null)?.next;
+  return <Navigate to={next?.startsWith('/') && !next.startsWith('//') ? next : '/'} replace />;
+}
+
 function Splash({ note }: { note?: string }) {
   return (
     <div
@@ -211,7 +217,7 @@ export function App() {
                 path="/login"
                 element={
                   status === 'signedIn' ? (
-                    <Navigate to="/" replace />
+                    <AfterSignIn />
                   ) : status === 'loading' ? (
                     <Splash />
                   ) : (

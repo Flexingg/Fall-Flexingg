@@ -738,7 +738,11 @@ route('POST /api/challenges/:id/join', async ({ params, body }) => {
   if (!ch) throw notFound('Challenge not found');
   if (challengeStatus(ch) === 'completed') throw badRequest('That challenge is over');
   const p = checkParams(ch.metric, b.params ?? (await myParams(ch.id)));
-  if (!ch.members.includes(uid) || b.teamId) await joinWith(ch, b.teamId, 'code');
+  const myScore = await getDoc(doc(cloud().db, 'challenges', ch.id, 'scores', uid)).catch(
+    () => null,
+  );
+  if (!ch.members.includes(uid) || b.teamId || !myScore?.exists())
+    await joinWith(ch, b.teamId, 'code');
   await saveMyParams(ch.id, p);
   const { publishScores } = await import('./scores');
   await publishScores({ only: ch.id }).catch(() => undefined);

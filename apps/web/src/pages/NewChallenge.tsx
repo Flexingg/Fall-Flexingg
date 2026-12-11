@@ -571,17 +571,27 @@ export function NewChallengePage() {
                   ` · ${effScoring === 'streak' ? 'Daily target' : 'Goal'}: ${suggestedShown.toLocaleString()} ${unitLabel(unit)}`.trimEnd()}
               </p>
               {inviteSection}
+              <button
+                type="button"
+                className="btn ghost"
+                style={{ marginTop: 12 }}
+                onClick={() => setAdvanced(true)}
+              >
+                Customize this challenge
+              </button>
               {dock}
             </>
           )}
-          <button
-            type="button"
-            className="btn ghost"
-            style={{ marginTop: 12 }}
-            onClick={() => setAdvanced(true)}
-          >
-            {picked ? 'Customize this challenge' : 'Build your own'}
-          </button>
+          {!picked && (
+            <button
+              type="button"
+              className="btn ghost"
+              style={{ marginTop: 12 }}
+              onClick={() => setAdvanced(true)}
+            >
+              Build your own
+            </button>
+          )}
         </form>
       </Screen>
     );

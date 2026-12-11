@@ -85,10 +85,28 @@ export async function touchCor925UserProfile(db: Firestore, user: User): Promise
   });
 }
 
+/**
+ * End-to-end tests against the Firebase emulators (e2e/cloud): the Auth emulator accepts an
+ * unsigned Google token, so a test names who signs in (`gauntlet.e2e.user` in localStorage).
+ * Only in emulator builds; production never reads it.
+ */
+function emulatorTestUser(): { sub: string; name: string; email: string } | null {
+  if (!COR925_USE_EMULATORS || typeof localStorage === 'undefined') return null;
+  try {
+    return JSON.parse(localStorage.getItem('gauntlet.e2e.user') ?? 'null');
+  } catch {
+    return null;
+  }
+}
+
 export async function signInWithGoogleCor925(): Promise<User> {
   const { auth, db } = getCor925Firebase();
   let user: User;
-  if (isNative && platform === 'android') {
+  const testUser = emulatorTestUser();
+  if (testUser) {
+    const token = JSON.stringify({ ...testUser, email_verified: true });
+    user = (await signInWithCredential(auth, GoogleAuthProvider.credential(token))).user;
+  } else if (isNative && platform === 'android') {
     const { idToken } = await GoogleAuth.signIn({ webClientId: COR925_WEB_CLIENT_ID });
     const cred = GoogleAuthProvider.credential(idToken);
     const res = await signInWithCredential(auth, cred);

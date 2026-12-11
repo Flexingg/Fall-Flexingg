@@ -6,6 +6,8 @@ import { defineConfig, devices } from '@playwright/test';
  */
 export default defineConfig({
   testDir: './e2e',
+  // e2e/cloud needs the Firebase emulators: scripts/e2e-cloud.sh runs it.
+  testIgnore: 'cloud/**',
   timeout: 60_000,
   retries: 0,
   use: {

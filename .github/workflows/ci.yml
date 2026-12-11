@@ -41,6 +41,56 @@ jobs:
           path: screens
           if-no-files-found: ignore
 
+  # Signed-in flows against the Firebase emulators with Cor925's real Firestore rules. The rules
+  # live in the private Flexingg/cor925 repository: add a secret COR925_REPO_TOKEN (a fine-grained
+  # token with read access to its contents) to run this job.
+  e2e-cloud:
+    needs: test
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check configuration
+        id: cfg
+        env:
+          TOKEN: ${{ secrets.COR925_REPO_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::notice::No COR925_REPO_TOKEN secret: signed-in end-to-end tests skipped."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.cfg.outputs.ready == 'true'
+      - uses: actions/checkout@v4
+        if: steps.cfg.outputs.ready == 'true'
+        with:
+          repository: Flexingg/cor925
+          token: ${{ secrets.COR925_REPO_TOKEN }}
+          path: cor925
+          sparse-checkout: firestore.rules
+          sparse-checkout-cone-mode: false
+      - uses: pnpm/action-setup@v4
+        if: steps.cfg.outputs.ready == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.cfg.outputs.ready == 'true'
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-java@v4
+        if: steps.cfg.outputs.ready == 'true'
+        with:
+          distribution: temurin
+          java-version: 21
+      - if: steps.cfg.outputs.ready == 'true'
+        run: pnpm install --frozen-lockfile
+      - name: End-to-end (signed in, Firebase emulators)
+        if: steps.cfg.outputs.ready == 'true'
+        env:
+          COR925_RULES: ${{ github.workspace }}/cor925/firestore.rules
+        run: |
+          pnpm --filter @gauntlet/web exec playwright install --with-deps chromium
+          pnpm --filter @gauntlet/web e2e:cloud
+
   android:
     needs: test
     runs-on: ubuntu-24.04

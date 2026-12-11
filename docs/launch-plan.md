@@ -158,6 +158,13 @@ See the bottom of this file; each phase step is ticked as it lands.
       for background reads) and "Phone notifications" (Notifications). No Google services or
       `google-services.json` needed. It replaces the old server-polling job.
 - [ ] Phase 3.2 iPhone: HealthKit background delivery (with Phase 4).
+- [x] Phase 7.1 Signed-in end-to-end test against the Firebase emulators with Cor925's real rules
+      (`apps/web/e2e/cloud`, `pnpm --filter @gauntlet/web e2e:cloud`): sign in, start a challenge
+      from a template, a second person opens the invite link, signs in and joins. It found and fixed
+      two bugs: signing in from an invite link went to Today instead of back to the invite, and
+      joining by link failed because only members can read a challenge. CI runs it when the
+      `COR925_REPO_TOKEN` secret (read access to Flexingg/cor925) is set.
+- [ ] Phase 7.2 Physical devices, offline, time zones, accessibility (needs phones).
 - [ ] Phase 6.4 First-run tour of Today and the iPhone App Store link (once the iOS app exists).
 
 ### Not yet on the phone

@@ -251,6 +251,13 @@ route('POST /api/invites/:code/accept', async ({ params }) => {
     const challengeId = inv.data().challengeId as string;
     const ownerUid = inv.data().ownerUid as string;
     const { dispatch } = await import('./router');
+    // Only members (and invitees) can read a challenge, so someone with just the link joins first
+    // (the rules check the code), then reads it and sets up their score.
+    const ref = doc(db, 'challenges', challengeId);
+    const readable = await getDoc(ref)
+      .then(() => true)
+      .catch(() => false);
+    if (!readable) await updateDoc(ref, { members: arrayUnion(uid), updated: serverTimestamp() });
     try {
       await dispatch('POST', `/api/challenges/${challengeId}/join`, {});
     } catch (err) {

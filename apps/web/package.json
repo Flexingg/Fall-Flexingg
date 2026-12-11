@@ -13,7 +13,8 @@
     "icons": "node scripts/gen-icons.mjs",
     "e2e": "playwright test",
     "cap:sync": "vite build --mode native && cap sync",
-    "android:open": "cap open android"
+    "android:open": "cap open android",
+    "e2e:cloud": "scripts/e2e-cloud.sh"
   },
   "dependencies": {
     "@aparajita/capacitor-secure-storage": "^8.0.1",
