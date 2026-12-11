@@ -1,11 +1,14 @@
-# Deploys the web app to Firebase Hosting (site gauntlet-cor925 in the Cor925 project, served at
+# Deploys the web app to Firebase Hosting, and Gauntlet's Cloud Functions (codebase "gauntlet"), (site gauntlet-cor925 in the Cor925 project, served at
 # https://gauntlet.cor925.com) from the default branch, or by hand: Actions -> Web -> Run workflow.
 #
 # One-time setup (docs/launch-plan.md, Phase 5):
 #   - Firebase console, project cor-1-9-25: Hosting -> Add another site "gauntlet-cor925", then
 #     connect the custom domain gauntlet.cor925.com. Authentication -> Settings -> Authorized
 #     domains: add gauntlet.cor925.com.
-#   - Secret FIREBASE_SERVICE_ACCOUNT: a service-account key JSON with the Firebase Hosting Admin role.
+#   - Secret FIREBASE_SERVICE_ACCOUNT: a service-account key JSON with the Firebase Hosting Admin role
+#     (and, for the functions: Cloud Functions Admin, Service Account User, Cloud Scheduler Admin).
+#   - Functions need the Blaze plan. Until the account has the extra roles, set the variable
+#     DEPLOY_FUNCTIONS=false and only Hosting is deployed.
 #   - Variables ANDROID_CERT_SHA256 (and later APPLE_TEAM_ID) so invite links open the app
 #     (scripts/well-known.sh).
 name: Web
@@ -63,3 +66,11 @@ jobs:
           projectId: cor-1-9-25
           target: gauntlet
           channelId: live
+      - name: Deploy Cloud Functions
+        if: steps.cfg.outputs.ready == 'true' && vars.DEPLOY_FUNCTIONS != 'false'
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          npx -y firebase-tools@14 deploy --only functions:gauntlet --project cor-1-9-25 --force --non-interactive

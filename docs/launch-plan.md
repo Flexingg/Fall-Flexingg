@@ -47,7 +47,7 @@ target; raw weight never leaves the phone), water, calories eaten.
    Rules tests for each.
 5. Green build: typecheck, unit tests, web build, Android `play` build.
 
-### Phase 2: Cloud Functions (in `Flexingg/cor925`)
+### Phase 2: Cloud Functions (`apps/functions`, codebase `gauntlet` in the Cor925 project)
 
 Jobs that need to run when nobody has the app open. Needs the Blaze plan (expected to cost little).
 
@@ -124,6 +124,23 @@ See the bottom of this file; each phase step is ticked as it lands.
       `gauntlet.cor925.com`, add it to Authentication → Authorized domains, then set the
       `FIREBASE_SERVICE_ACCOUNT` secret and the `ANDROID_CERT_SHA256` variable on this repository.
 
+- [x] Phase 2.1 Cloud Functions (`apps/functions`): sanity-check published scores, lead-change
+      alerts (at most one per person per challenge every 6 hours), final results in
+      `challengeState/{id}` once late numbers stop counting, the next round of recurring
+      challenges, and notifications for invites, new rounds, nudges and friend requests. They land in
+      `users/{uid}/apps/gauntlet/inbox` (the bell reads it) and go out as pushes to registered
+      devices. Rules and tests for `challengeState`, `inbox` and `devices` are in Flexingg/cor925#8.
+      The challenge page's series card (rounds and season table) reads them.
+- [ ] Phase 2 setup (yours): switch the Cor925 project to the Blaze plan; give the
+      `FIREBASE_SERVICE_ACCOUNT` account the Cloud Functions Admin, Service Account User and Cloud
+      Scheduler Admin roles (or set the repository variable `DEPLOY_FUNCTIONS=false` until then).
+      The Web workflow then deploys the functions with Hosting. By hand:
+      `pnpm --filter @gauntlet/functions build && npx firebase-tools deploy --only functions:gauntlet`.
+- [ ] Phase 2.2 Push on the phone: register the device's Cloud Messaging token in
+      `users/{uid}/apps/gauntlet/devices/{token}`. Needs `google-services.json` (Android) and an APNs
+      key (iOS) from the Firebase console.
+- [ ] Phase 2.3 Weekly recap and the activity feed from functions.
+
 ### Not yet on the phone
 
 These screens worked on the server and come back in later phases. Until then they are hidden or
@@ -132,7 +149,8 @@ show a "later version" message:
 - Badges and levels (the badge engine moves to the phone; earned badges sync through Firestore).
 - Weekly recap, month and year in review, the activity heatmap and "compare with a friend".
 - The activity feed with comments and reactions (Phase 2 writes feed items from Cloud Functions).
-- Phone notifications (Phase 2, Firebase Cloud Messaging). The bell inside the app works: it is
-  built on the phone from friend requests, invites and finished challenges.
+- Phone notifications (Phase 2.2). The bell inside the app works: it shows what the Cloud Functions
+  delivered, plus what the phone can work out itself (friend requests, invites, finished
+  challenges).
 - Friends' workout details under Show Events: workouts never leave a phone, so only your own show.
 - An owner moving other people between teams or shuffling teams (each person picks their own).

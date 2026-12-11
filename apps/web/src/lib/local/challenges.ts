@@ -41,6 +41,7 @@ import {
   type MetricKey,
   type ParticipantParams,
   type PublicUser,
+  type SeriesInfo,
   type Recurrence,
   type ScoringMode,
   type ScoringRules,
@@ -414,6 +415,68 @@ export async function buildDetail(ch: ChallengeDoc, scores?: ScoreDoc[]): Promis
   };
 }
 
+/** `challengeState/{id}`'s result, written by the Cloud Functions once a challenge is final. */
+async function finalResults(id: string): Promise<{ uid: string; rank: number }[] | null> {
+  const { db } = cloud();
+  const snap = await getDoc(doc(db, 'challengeState', id)).catch(() => null);
+  const r = snap?.data()?.results;
+  return Array.isArray(r) ? (r as { uid: string; rank: number }[]) : null;
+}
+
+/**
+ * Where a recurring challenge sits in its series: the rounds I can open (I'm in or invited to
+ * them) and, once rounds have finished, the season table from their final results.
+ */
+async function seriesInfo(ch: ChallengeDoc, standings: StandingRow[]): Promise<SeriesInfo | null> {
+  if (!ch.seriesId || ch.seriesRound == null) return null;
+  const { db, uid } = cloud();
+  const [joined, invited] = await Promise.all([
+    getDocs(query(collection(db, 'challenges'), where('members', 'array-contains', uid))),
+    getDocs(query(collection(db, 'challenges'), where('invited', 'array-contains', uid))),
+  ]).catch(() => [null, null]);
+  const rounds = new Map<string, ChallengeDoc>();
+  for (const d of [...(joined?.docs ?? []), ...(invited?.docs ?? [])]) {
+    const c = toChallenge(d.id, d.data());
+    if (c.seriesId === ch.seriesId && c.seriesRound != null) rounds.set(c.id, c);
+  }
+  rounds.set(ch.id, ch);
+  const link = (c: ChallengeDoc) => ({
+    id: c.id,
+    round: c.seriesRound!,
+    startDate: c.startDate,
+    endDate: c.endDate,
+  });
+  const sorted = [...rounds.values()].sort((a, b) => a.seriesRound! - b.seriesRound!);
+  const finished = sorted.filter(
+    (c) => c.members.includes(uid) && challengeStatus(c) === 'completed',
+  );
+  const tally = new Map<string, { wins: number; podiums: number; rounds: number }>();
+  for (const c of finished) {
+    const results = await finalResults(c.id);
+    for (const r of results ?? []) {
+      const t = tally.get(r.uid) ?? { wins: 0, podiums: 0, rounds: 0 };
+      t.rounds++;
+      if (r.rank === 1) t.wins++;
+      if (r.rank <= 3) t.podiums++;
+      tally.set(r.uid, t);
+    }
+  }
+  const names = new Map(standings.map((s) => [s.user.id, s.user]));
+  const missing = [...tally.keys()].filter((id) => !names.has(id));
+  const more = missing.length ? await getUsers(missing) : new Map();
+  return {
+    round: ch.seriesRound,
+    previous: sorted.filter((c) => c.seriesRound! < ch.seriesRound!).map(link),
+    next: (() => {
+      const n = sorted.find((c) => c.seriesRound === ch.seriesRound! + 1);
+      return n ? link(n) : null;
+    })(),
+    season: [...tally.entries()]
+      .map(([id, t]) => ({ user: names.get(id) ?? more.get(id) ?? publicUser(id, null), ...t }))
+      .sort((a, b) => b.wins - a.wins || b.podiums - a.podiums || b.rounds - a.rounds),
+  };
+}
+
 const ORDER: Record<ChallengeStatus, number> = { active: 0, upcoming: 1, completed: 2 };
 
 /** Every challenge I'm in or invited to, as the list shows them. */
@@ -571,7 +634,11 @@ route('POST /api/challenges', async ({ body }) => {
   return buildDetail(await getChallenge(ref.id));
 });
 
-route('GET /api/challenges/:id', async ({ params }) => buildDetail(await getChallenge(params.id!)));
+route('GET /api/challenges/:id', async ({ params }) => {
+  const ch = await getChallenge(params.id!);
+  const detail = await buildDetail(ch);
+  return { ...detail, series: await seriesInfo(ch, detail.standings) };
+});
 
 route('PATCH /api/challenges/:id', async ({ params, body }) => {
   const { db, uid } = cloud();
@@ -896,6 +963,13 @@ route('DELETE /api/me', async () => {
     const ch = toChallenge(d.id, d.data());
     if (ch.ownerUid === uid) await removeChallenge(ch).catch(() => leave(ch.id));
     else await leave(ch.id).catch(() => undefined);
+  }
+  // What the Cloud Functions delivered, and this account's push devices.
+  for (const sub of ['inbox', 'devices']) {
+    const snap = await getDocs(collection(db, 'users', uid, 'apps', 'gauntlet', sub)).catch(
+      () => null,
+    );
+    for (const d of snap?.docs ?? []) await deleteDoc(d.ref).catch(() => undefined);
   }
   await deleteDoc(doc(db, 'users', uid, 'apps', 'gauntlet')).catch(() => undefined);
   return { ok: true };

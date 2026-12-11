@@ -1,10 +1,13 @@
 /**
- * The bell on Today. Until Cloud Functions deliver notifications (docs/launch-plan.md, Phase 2),
- * the list is worked out on the phone from what Firestore already says: incoming friend requests,
- * challenge invites, finished challenges and nudges. Which ones were read is kept with the prefs.
+ * The bell on Today. Gauntlet's Cloud Functions deliver notifications to
+ * `users/{uid}/apps/gauntlet/inbox` (lead changes, results, invites, nudges, friend requests).
+ * The phone also works out what Firestore already says (incoming friend requests, invites,
+ * finished challenges), so the bell is right before the functions run, or without them; both use
+ * the same ids, and the inbox copy wins. Read marks are kept on the inbox doc and with the prefs.
  */
 import {
   NOTIFICATION_KINDS,
+  isNotificationKind,
   ordinal,
   wantsNotification,
   type AppNotification,
@@ -13,7 +16,16 @@ import {
   type NotificationPrefsResponse,
   type NotificationsPage,
 } from '@gauntlet/shared';
-import { collection, getDocs, query, where } from 'firebase/firestore';
+import {
+  collection,
+  doc,
+  getDocs,
+  limit,
+  orderBy,
+  query,
+  updateDoc,
+  where,
+} from 'firebase/firestore';
 import { cloud, hasCloud } from './ctx';
 import { getPref, setPref } from './prefs';
 import { route } from './router';
@@ -27,10 +39,38 @@ async function readIds(): Promise<Set<string>> {
   return new Set(await getPref<string[]>('notificationsRead', []));
 }
 
+const inboxCol = () => {
+  const { db, uid } = cloud();
+  return collection(db, 'users', uid, 'apps', 'gauntlet', 'inbox');
+};
+
+/** What the Cloud Functions delivered (newest 100). Empty when offline or not yet deployed. */
+async function inbox(): Promise<(Omit<AppNotification, 'read'> & { read: boolean })[]> {
+  const snap = await getDocs(query(inboxCol(), orderBy('created', 'desc'), limit(100))).catch(
+    () => null,
+  );
+  return (snap?.docs ?? []).flatMap((d) => {
+    const x = d.data();
+    if (!isNotificationKind(String(x.kind))) return [];
+    return [
+      {
+        id: d.id,
+        kind: x.kind as NotificationKind,
+        title: String(x.title ?? ''),
+        body: String(x.body ?? ''),
+        url: typeof x.url === 'string' ? x.url : null,
+        createdAt: x.created?.toDate?.().toISOString() ?? new Date().toISOString(),
+        read: x.read === true,
+      },
+    ];
+  });
+}
+
 /** Everything the bell should show, newest first. */
 export async function buildNotifications(): Promise<AppNotification[]> {
   if (!hasCloud()) return [];
   const { db, uid } = cloud();
+  const delivered = await inbox();
   const out: Omit<AppNotification, 'read'>[] = [];
 
   const requests = await getDocs(query(collection(db, 'friendRequests'), where('to', '==', uid)));
@@ -78,9 +118,12 @@ export async function buildNotifications(): Promise<AppNotification[]> {
 
   const p = await prefs();
   const read = await readIds();
-  return out
+  const seen = new Set(delivered.map((n) => n.id));
+  return [
+    ...delivered.map((n) => ({ ...n, read: n.read || read.has(n.id) })),
+    ...out.filter((n) => !seen.has(n.id)).map((n) => ({ ...n, read: read.has(n.id) })),
+  ]
     .filter((n) => wantsNotification(p, n.kind))
-    .map((n) => ({ ...n, read: read.has(n.id) }))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
@@ -93,17 +136,28 @@ route('GET /api/notifications/unread-count', async () => ({
   count: (await buildNotifications()).filter((n) => !n.read).length,
 }));
 
+/** Mark the inbox copy too, when there is one (a phone-made notice has none: that fails quietly). */
+async function markInbox(ids: string[]) {
+  if (!hasCloud()) return;
+  await Promise.all(
+    ids.map((id) => updateDoc(doc(inboxCol(), id), { read: true }).catch(() => undefined)),
+  );
+}
+
 route('POST /api/notifications/:id/read', async ({ params }) => {
   const read = await readIds();
   read.add(params.id!);
   await setPref('notificationsRead', [...read].slice(-500));
+  await markInbox([params.id!]);
   return { ok: true };
 });
 
 route('POST /api/notifications/read-all', async () => {
   const read = await readIds();
-  for (const n of await buildNotifications()) read.add(n.id);
+  const unread = (await buildNotifications()).filter((n) => !n.read).map((n) => n.id);
+  for (const id of unread) read.add(id);
   await setPref('notificationsRead', [...read].slice(-500));
+  await markInbox(unread);
   return { ok: true };
 });
 

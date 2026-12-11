@@ -25,6 +25,8 @@ jobs:
       - run: pnpm test
       - name: Build web app
         run: pnpm --filter @gauntlet/web build
+      - name: Build Cloud Functions
+        run: pnpm --filter @gauntlet/functions build
       - name: End-to-end (built web app, no account)
         run: |
           pnpm --filter @gauntlet/web exec playwright install --with-deps chromium

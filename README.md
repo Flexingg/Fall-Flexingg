@@ -46,6 +46,10 @@ the web app at gauntlet.cor925.com.
 - **Scores:** after each health sync the phone writes
   `challenges/{id}/scores/{uid} = { daily: { "2026-12-01": 9412, ... } }` for every challenge it is
   in (`lib/local/scores.ts`).
+- **Cloud Functions** (`apps/functions`) do what no phone can be trusted or awake for: they drop
+  unbelievable daily numbers, alert someone who lost the lead, write each challenge's final result
+  to `challengeState/{id}`, start the next round of recurring challenges, and deliver notifications
+  to `users/{uid}/apps/gauntlet/inbox` (plus a push to the person's phones).
 - **Without an account** ("Try it without an account") Today, Trends and Data sources work on the
   phone; friends and challenges ask you to sign in.
 
@@ -53,6 +57,7 @@ the web app at gauntlet.cor925.com.
 
 ```
 apps/web          React + Vite app; Capacitor Android project in apps/web/android (phone + wear)
+apps/functions    Cloud Functions (codebase "gauntlet" in the Cor925 Firebase project)
 packages/shared   metrics catalog, scoring, solo, teams, stakes, badges, trends (shared by everything)
 docs/             launch plan, Cor925 data layout, Play Console runbook
 ```
