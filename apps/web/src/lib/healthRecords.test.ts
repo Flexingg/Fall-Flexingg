@@ -250,3 +250,18 @@ describe('what the API accepts', () => {
     for (const r of made) expect(HEALTH_INGEST_TYPES).toContain(r.type);
   });
 });
+
+describe('typesForMetric', () => {
+  it('asks only for what a launch metric needs, and only for types Gauntlet reads', async () => {
+    const { LAUNCH_METRICS } = await import('@gauntlet/shared');
+    const { typesForMetric, READ_TYPES } = await import('./healthRecords');
+    expect(typesForMetric('steps')).toEqual(['steps']);
+    expect(typesForMetric('sleep_rem')).toEqual(['sleep']);
+    expect(typesForMetric('pace:run:5000')).toEqual(['workouts', 'distance']);
+    for (const m of LAUNCH_METRICS) {
+      const types = typesForMetric(m);
+      expect(types.length, m).toBeGreaterThan(0);
+      for (const t of types) expect(READ_TYPES).toContain(t);
+    }
+  });
+});

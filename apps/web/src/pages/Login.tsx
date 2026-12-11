@@ -16,6 +16,8 @@ export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const next = (location.state as { next?: string } | null)?.next ?? '/';
+  // Arrived from an invite link: say so, and skip the no-account option (joining needs one).
+  const invited = next.startsWith('/j/');
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<unknown>(null);
 
@@ -42,10 +44,17 @@ export function LoginPage() {
         <h1 style={{ fontSize: 40, fontWeight: 900, letterSpacing: '-0.03em', marginTop: 18 }}>
           Gauntlet
         </h1>
-        <p className="muted" style={{ marginTop: 6, fontSize: 15, lineHeight: 1.45 }}>
-          Fitness challenges with your friends, whatever watch or app they use. Your health data
-          stays on your phone: only the daily scores for challenges you join are shared.
-        </p>
+        {invited ? (
+          <p className="muted" style={{ marginTop: 6, fontSize: 15, lineHeight: 1.45 }}>
+            <b style={{ color: 'var(--text)' }}>You've been challenged.</b> Sign in to see the
+            challenge and join. It takes a few seconds; your health data stays on your phone.
+          </p>
+        ) : (
+          <p className="muted" style={{ marginTop: 6, fontSize: 15, lineHeight: 1.45 }}>
+            Fitness challenges with your friends, whatever watch or app they use. Your health data
+            stays on your phone: only the daily scores for challenges you join are shared.
+          </p>
+        )}
       </div>
 
       <SignInButtons busy={busy} run={run} google={signInWithGoogle} apple={signInWithApple}>
@@ -53,19 +62,23 @@ export function LoginPage() {
         <ErrorBox error={error} />
       </SignInButtons>
 
-      <button
-        type="button"
-        className="btn ghost"
-        style={{ marginTop: 10 }}
-        disabled={busy !== null}
-        onClick={() => run('local', () => continueWithoutAccount())}
-      >
-        {busy === 'local' ? 'Starting…' : 'Try it without an account'}
-      </button>
-      <p className="muted" style={{ fontSize: 12, lineHeight: 1.5, marginTop: 8 }}>
-        Without an account you can see your own numbers and trends. Sign in any time to add friends
-        and start challenges.
-      </p>
+      {!invited && (
+        <>
+          <button
+            type="button"
+            className="btn ghost"
+            style={{ marginTop: 10 }}
+            disabled={busy !== null}
+            onClick={() => run('local', () => continueWithoutAccount())}
+          >
+            {busy === 'local' ? 'Starting…' : 'Try it without an account'}
+          </button>
+          <p className="muted" style={{ fontSize: 12, lineHeight: 1.5, marginTop: 8 }}>
+            Without an account you can see your own numbers and trends. Sign in any time to add
+            friends and start challenges.
+          </p>
+        </>
+      )}
 
       <p
         className="muted"

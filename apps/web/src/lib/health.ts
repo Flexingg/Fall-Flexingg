@@ -127,6 +127,21 @@ export async function requestHealthAccess(): Promise<boolean> {
   return status.readAuthorized.includes(CORE_TYPE);
 }
 
+/** Ask only for the given types (joining a challenge asks for what its metric needs). */
+export async function requestHealthTypes(types: HealthDataType[]): Promise<string[] | null> {
+  if (!isNative || types.length === 0) return null;
+  try {
+    const s = await Health.requestAuthorization({
+      read: types,
+      write: [],
+      requestHistoryAccess: true,
+    });
+    return s.readAuthorized;
+  } catch {
+    return null;
+  }
+}
+
 /** Which of the types we read are currently allowed in Health Connect (null when it can't say). */
 export async function healthAllowed(): Promise<string[] | null> {
   if (!isNative) return null;

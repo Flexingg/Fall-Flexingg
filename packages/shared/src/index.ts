@@ -37,3 +37,4 @@ export * from './homeCards.js';
 export * from './theme.js';
 export * from './appIcon.js';
 export * from './challengeDoc.js';
+export * from './templates.js';

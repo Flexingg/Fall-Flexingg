@@ -73,3 +73,12 @@ test('leaving returns to the welcome screen', async ({ page }) => {
   await page.getByRole('button', { name: 'Leave' }).click();
   await expect(page).toHaveURL(/\/login$/);
 });
+
+test('an invite link asks a new visitor to sign in to join', async ({ page }) => {
+  await page.goto('/j/ABCD2345');
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByText("You've been challenged.")).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Continue with Google' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Try it without an account' })).toHaveCount(0);
+  await snap(page, 'welcome-invited');
+});

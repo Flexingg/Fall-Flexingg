@@ -16,6 +16,7 @@ export const COR925_URLS = {
   privacy: 'https://cor925.com/privacy',
   deleteAccount: 'https://cor925.com/delete-account',
   invite: (code: string) => `https://gauntlet.cor925.com/j/${code}`,
+  playStore: 'https://play.google.com/store/apps/details?id=com.cor925.gauntlet',
 } as const;
 
 /**

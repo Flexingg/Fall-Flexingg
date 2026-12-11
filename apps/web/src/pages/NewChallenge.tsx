@@ -1,5 +1,7 @@
 import {
   addDays,
+  CHALLENGE_TEMPLATES,
+  type ChallengeTemplate,
   LAUNCH_METRICS,
   BASELINE_CHOICES,
   daysBetween,
@@ -158,7 +160,6 @@ export function NewChallengePage() {
   const [goal, setGoal] = useState('');
   const [duration, setDuration] = useState<Duration>('7');
   const [invited, setInvited] = useState<Set<string>>(new Set());
-  const [isPublic, setIsPublic] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
@@ -169,6 +170,9 @@ export function NewChallengePage() {
   const [stake, setStake] = useState('');
   const [teams, setTeams] = useState<TeamsDraft | null>(null);
   const [repeat, setRepeat] = useState<RepeatDraft | null>(null);
+  // Templates first: the full builder is behind "Build your own" / "Customize".
+  const [advanced, setAdvanced] = useState(false);
+  const [picked, setPicked] = useState<ChallengeTemplate | null>(null);
   const { start, end } = window(duration, today, { start: customStart, end: customEnd });
   const datesProblem =
     duration !== 'custom'
@@ -332,7 +336,7 @@ export function NewChallengePage() {
         endDate: end,
         timezone,
         inviteUserIds: solo ? [] : [...invited],
-        visibility: isPublic && !solo ? 'public' : 'private',
+        visibility: 'private',
         showEvents,
         stake: !solo && stake.trim() ? stake.trim() : undefined,
         teams: !solo && teams ? teamsRequest(teams) : undefined,
@@ -440,6 +444,147 @@ export function NewChallengePage() {
       )}
     </>
   );
+
+  const inviteSection = (
+    <>
+      {!solo && (
+        <>
+          <div className="lbl">Invite</div>
+          <div className="row" style={{ flexWrap: 'wrap', gap: 10 }}>
+            {user && <Avatar user={user} size={42} me />}
+            {friends.data?.friends.map((f) => {
+              const on = invited.has(f.id);
+              return (
+                <button
+                  type="button"
+                  key={f.id}
+                  aria-pressed={on}
+                  aria-label={`Invite ${f.displayName}`}
+                  onClick={() =>
+                    setInvited((s) => {
+                      const n = new Set(s);
+                      if (on) n.delete(f.id);
+                      else n.add(f.id);
+                      return n;
+                    })
+                  }
+                  style={{
+                    borderRadius: '50%',
+                    outline: on ? '2px solid var(--volt)' : 'none',
+                    outlineOffset: 2,
+                    color: on ? 'var(--volt)' : undefined,
+                  }}
+                >
+                  <Avatar user={f} size={42} />
+                </button>
+              );
+            })}
+          </div>
+          <p className="muted" style={{ fontSize: 12, marginTop: 8 }}>
+            {friends.data?.friends.length ? 'Tap friends to invite them. ' : ''}You can share a link
+            to the challenge once it's created.
+          </p>
+        </>
+      )}
+    </>
+  );
+
+  const dock = (
+    <div className="dock stack">
+      <ErrorBox
+        error={
+          error ??
+          (ruleProblem
+            ? new Error(ruleProblem)
+            : soloProblem
+              ? new Error(soloProblem)
+              : extraProblem
+                ? new Error(extraProblem)
+                : null)
+        }
+      />
+      <button
+        className="btn"
+        disabled={
+          busy ||
+          !!ruleProblem ||
+          !!soloProblem ||
+          !!extraProblem ||
+          !!datesProblem ||
+          !scoringOk ||
+          (isCustom && !customChoice) ||
+          (isLift && !lift) ||
+          (isRace && !raceOk) ||
+          (needsConsent && !solo && !shareHealth) ||
+          (needsTarget && !weightGoal)
+        }
+      >
+        {busy ? <span className="spinner" /> : solo ? 'Start solo challenge' : 'Start challenge'}
+      </button>
+    </div>
+  );
+
+  function applyTemplate(t: ChallengeTemplate) {
+    setMode('versus');
+    choose(t.metric);
+    setScoring(t.scoring);
+    setDuration(t.duration);
+    setName(t.name);
+    setGoal('');
+    setPicked(t);
+  }
+
+  if (!advanced)
+    return (
+      <Screen>
+        <Header title="New challenge" back="/challenges" />
+        <form onSubmit={submit}>
+          {todayQ.data && !todayQ.data.hasSources && <NoSourcesNote />}
+          <div className="lbl">Pick a challenge</div>
+          <div className="stack" role="group" aria-label="Templates" style={{ gap: 8 }}>
+            {CHALLENGE_TEMPLATES.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                className="card row"
+                aria-pressed={picked?.id === t.id}
+                onClick={() => applyTemplate(t)}
+                style={{
+                  textAlign: 'left',
+                  gap: 12,
+                  outline: picked?.id === t.id ? '2px solid var(--volt)' : 'none',
+                }}
+              >
+                <Icon name={metricDef(t.metric).icon} size={26} />
+                <div className="grow">
+                  <div style={{ fontWeight: 800 }}>{t.name}</div>
+                  <small className="muted">{t.blurb}</small>
+                </div>
+              </button>
+            ))}
+          </div>
+          {picked && (
+            <>
+              <p className="muted" style={{ fontSize: 13, marginTop: 12 }}>
+                {dateRange(start, end)}
+                {suggestedShown != null &&
+                  ` · ${effScoring === 'streak' ? 'Daily target' : 'Goal'}: ${suggestedShown.toLocaleString()} ${unitLabel(unit)}`.trimEnd()}
+              </p>
+              {inviteSection}
+              {dock}
+            </>
+          )}
+          <button
+            type="button"
+            className="btn ghost"
+            style={{ marginTop: 12 }}
+            onClick={() => setAdvanced(true)}
+          >
+            {picked ? 'Customize this challenge' : 'Build your own'}
+          </button>
+        </form>
+      </Screen>
+    );
 
   return (
     <Screen>
@@ -682,45 +827,7 @@ export function NewChallengePage() {
           </div>
         )}
 
-        {!solo && (
-          <>
-            <div className="lbl">Invite</div>
-            <div className="row" style={{ flexWrap: 'wrap', gap: 10 }}>
-              {user && <Avatar user={user} size={42} me />}
-              {friends.data?.friends.map((f) => {
-                const on = invited.has(f.id);
-                return (
-                  <button
-                    type="button"
-                    key={f.id}
-                    aria-pressed={on}
-                    aria-label={`Invite ${f.displayName}`}
-                    onClick={() =>
-                      setInvited((s) => {
-                        const n = new Set(s);
-                        if (on) n.delete(f.id);
-                        else n.add(f.id);
-                        return n;
-                      })
-                    }
-                    style={{
-                      borderRadius: '50%',
-                      outline: on ? '2px solid var(--volt)' : 'none',
-                      outlineOffset: 2,
-                      color: on ? 'var(--volt)' : undefined,
-                    }}
-                  >
-                    <Avatar user={f} size={42} />
-                  </button>
-                );
-              })}
-            </div>
-            <p className="muted" style={{ fontSize: 12, marginTop: 8 }}>
-              {friends.data?.friends.length ? 'Tap friends to invite them. ' : ''}You can share a
-              link to the challenge once it's created.
-            </p>
-          </>
-        )}
+        {inviteSection}
 
         {!solo && (
           <>
@@ -752,71 +859,10 @@ export function NewChallengePage() {
           <>
             <div className="lbl">Side bet</div>
             <StakeField value={stake} onChange={setStake} />
-            <div className="lbl">Who can join</div>
-            <div className="card stack" style={{ gap: 8 }}>
-              <div className="row">
-                <div className="grow">
-                  <div style={{ fontWeight: 700 }}>Public</div>
-                  <small className="muted">
-                    {isPublic
-                      ? 'Listed in Discover. Anyone with a public profile can join.'
-                      : 'Invite only: friends you pick and people with the link.'}
-                  </small>
-                </div>
-                <Toggle
-                  checked={isPublic}
-                  onChange={setIsPublic}
-                  label="Public challenge"
-                  disabled={user?.visibility !== 'public'}
-                />
-              </div>
-              {user?.visibility !== 'public' && (
-                <small className="muted">
-                  Make your profile public (Profile → Public profile) to start public challenges.
-                </small>
-              )}
-            </div>
           </>
         )}
 
-        <div className="dock stack">
-          <ErrorBox
-            error={
-              error ??
-              (ruleProblem
-                ? new Error(ruleProblem)
-                : soloProblem
-                  ? new Error(soloProblem)
-                  : extraProblem
-                    ? new Error(extraProblem)
-                    : null)
-            }
-          />
-          <button
-            className="btn"
-            disabled={
-              busy ||
-              !!ruleProblem ||
-              !!soloProblem ||
-              !!extraProblem ||
-              !!datesProblem ||
-              !scoringOk ||
-              (isCustom && !customChoice) ||
-              (isLift && !lift) ||
-              (isRace && !raceOk) ||
-              (needsConsent && !solo && !shareHealth) ||
-              (needsTarget && !weightGoal)
-            }
-          >
-            {busy ? (
-              <span className="spinner" />
-            ) : solo ? (
-              'Start solo challenge'
-            ) : (
-              'Start challenge'
-            )}
-          </button>
-        </div>
+        {dock}
       </form>
     </Screen>
   );

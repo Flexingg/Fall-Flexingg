@@ -141,6 +141,16 @@ See the bottom of this file; each phase step is ticked as it lands.
       key (iOS) from the Firebase console.
 - [ ] Phase 2.3 Weekly recap and the activity feed from functions.
 
+- [x] Phase 6.1 New-user path: an invite link sends a signed-out visitor to a welcome that says
+      they've been challenged (sign in, then straight back to the invite). On the web, a joined
+      challenge shows "Get it on Google Play"; signing in on the phone brings it along.
+- [x] Phase 6.2 Health permission when it matters: a challenge you're in asks for just the data its
+      metric needs ("Allow Steps so your score counts"), then syncs.
+- [x] Phase 6.3 Five templates (Step Week, Weekend Warrior, 10K-a-Day Streak, Sleep Champion,
+      100 km Race): pick one, pick friends, start. The full builder is behind "Build your own" /
+      "Customize". (Public challenges and Discover are gone, so the "Public" switch went too.)
+- [ ] Phase 6.4 First-run tour of Today and the iPhone App Store link (once the iOS app exists).
+
 ### Not yet on the phone
 
 These screens worked on the server and come back in later phases. Until then they are hidden or

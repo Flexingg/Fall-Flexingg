@@ -58,6 +58,37 @@ export const READ_TYPES: HealthDataType[] = ACCESS_GROUPS.flatMap((g) =>
   g.items.map((i) => i.type),
 );
 
+/**
+ * The health data a challenge's metric is worked out from, so joining one asks only for that.
+ * Race times and longest run/ride come from workouts (with their distance).
+ */
+export function typesForMetric(metric: string): HealthDataType[] {
+  if (metric.startsWith('pace:') || metric === 'longest_run' || metric === 'longest_ride')
+    return ['workouts', 'distance'];
+  if (metric.startsWith('sleep')) return ['sleep'];
+  const map: Record<string, HealthDataType[]> = {
+    steps: ['steps'],
+    distance: ['distance'],
+    active_minutes: ['workouts'],
+    active_calories: ['calories'],
+    workouts: ['workouts'],
+    floors: ['flightsClimbed'],
+    resting_hr: ['restingHeartRate'],
+    hrv: ['heartRateVariability'],
+    vo2_max: ['vo2Max'],
+    weight_goal: ['weight'],
+    water: ['dietaryWater'],
+    calories_in: ['dietaryEnergyConsumed'],
+  };
+  return map[metric] ?? [];
+}
+
+/** The labels people see for those types ("Steps", "Workouts"). */
+export function typeLabels(types: readonly HealthDataType[]): string[] {
+  const all = ACCESS_GROUPS.flatMap((g) => g.items);
+  return types.map((t) => all.find((i) => i.type === t)?.label ?? t);
+}
+
 /** The permission Gauntlet needs at minimum before it turns syncing on. */
 export const CORE_TYPE: HealthDataType = 'steps';
 
