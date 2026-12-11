@@ -124,6 +124,35 @@ export const HIDDEN_METRICS = [
 ] as const;
 
 export type BuiltinMetricKey = (typeof BUILTIN_METRICS)[number];
+
+/**
+ * Metrics the phone can work out from Health Connect / HealthKit alone, offered when creating a
+ * challenge. (Strength, nutrition-goal and fasting metrics need a logging app Gauntlet no longer
+ * reads; they stay defined so older challenges still display.) Speed races (`pace:`) also count.
+ */
+export const LAUNCH_METRICS: readonly BuiltinMetricKey[] = [
+  'steps',
+  'distance',
+  'active_minutes',
+  'active_calories',
+  'workouts',
+  'sleep',
+  'sleep_deep',
+  'sleep_light',
+  'sleep_rem',
+  'sleep_awake',
+  'sleep_latency',
+  'sleep_efficiency',
+  'resting_hr',
+  'hrv',
+  'vo2_max',
+  'floors',
+  'longest_run',
+  'longest_ride',
+  'weight_goal',
+  'water',
+  'calories_in',
+];
 export type CustomMetricKey = `custom:${string}`;
 export type LiftMetricKey = `${LiftPrefix}${string}`;
 export type MetricKey = BuiltinMetricKey | CustomMetricKey | LiftMetricKey | PaceMetricKey;

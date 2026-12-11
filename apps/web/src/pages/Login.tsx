@@ -1,51 +1,34 @@
-import { useState, type FormEvent } from 'react';
-import { LegalLinks } from '../components/LegalLinks';
-import { Link, useLocation, useNavigate } from 'react-router';
-import { ErrorBox, Seg } from '../components/ui';
+import { useState } from 'react';
+import { useLocation, useNavigate } from 'react-router';
+import { ErrorBox } from '../components/ui';
 import { useAuth } from '../lib/auth';
-import { DEFAULT_SERVER_URL, DIRECT_AVAILABLE, IS_STORE_BUILD } from '../lib/platform';
-import { DirectLoginPage } from './DirectLogin';
-import { StoreLoginPage } from './StoreLogin';
+import { COR925_URLS } from '../lib/cor925/config';
+import { platform } from '../lib/platform';
+
+type Busy = 'google' | 'apple' | 'local' | null;
 
 /**
- * Signing in normally goes through the Gauntlet server (which ships with its own SparkyFitness).
- * Android can also use an API key straight against any SparkyFitness, under "Advanced".
- * Store builds (`VITE_STORE_BUILD=1`) use Cor925 Google Sign-In or local-only mode.
+ * The welcome screen. An account is optional: Today, Trends and Health Connect / Apple Health work
+ * on the phone without one. A Cor925 account adds friends and challenges.
  */
-export function LoginPage({ advanced = false }: { advanced?: boolean }) {
-  if (IS_STORE_BUILD) return <StoreLoginPage />;
-  if (DIRECT_AVAILABLE && (advanced || !DEFAULT_SERVER_URL)) return <DirectLoginPage />;
-  return <ServerLoginPage />;
-}
-
-function ServerLoginPage() {
-  const { login, verify, loginDemo } = useAuth();
+export function LoginPage() {
+  const { signInWithGoogle, signInWithApple, continueWithoutAccount, notice } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const next = (location.state as { next?: string } | null)?.next ?? '/';
-  const [method, setMethod] = useState<'password' | 'api_key'>('password');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [apiKey, setApiKey] = useState('');
-  const [ticket, setTicket] = useState<string | null>(null);
-  const [code, setCode] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<unknown>(null);
 
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    setBusy(true);
+  async function run(which: Exclude<Busy, null>, fn: () => Promise<void>) {
+    setBusy(which);
     setError(null);
     try {
-      const res = ticket
-        ? await verify(ticket, code)
-        : await login(method === 'password' ? { method, email, password } : { method, apiKey });
-      if (res.status === 'two_factor') setTicket(res.ticket);
-      else navigate(next, { replace: true });
+      await fn();
+      navigate(next, { replace: true });
     } catch (err) {
       setError(err);
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
@@ -60,130 +43,88 @@ function ServerLoginPage() {
           Gauntlet
         </h1>
         <p className="muted" style={{ marginTop: 6, fontSize: 15, lineHeight: 1.45 }}>
-          Throw down challenges with friends. Sign in, or create an account in a few seconds.
+          Fitness challenges with your friends, whatever watch or app they use. Your health data
+          stays on your phone: only the daily scores for challenges you join are shared.
         </p>
       </div>
 
-      <form onSubmit={submit} className="stack">
-        {ticket ? (
-          <>
-            <div className="notice">Enter the 6-digit code from your authenticator app.</div>
-            <label className="input">
-              <input
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                placeholder="123456"
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-                autoFocus
-                aria-label="Code"
-              />
-            </label>
-          </>
-        ) : (
-          <>
-            <Seg
-              label="Sign-in method"
-              value={method}
-              onChange={setMethod}
-              options={[
-                { value: 'password', label: 'Email & password' },
-                { value: 'api_key', label: 'API key' },
-              ]}
-            />
-            {method === 'password' ? (
-              <>
-                <label className="input">
-                  <input
-                    type="email"
-                    autoComplete="email"
-                    placeholder="you@example.com"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    required
-                    aria-label="Email"
-                  />
-                </label>
-                <label className="input">
-                  <input
-                    type="password"
-                    autoComplete="current-password"
-                    placeholder="Password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
-                    aria-label="Password"
-                  />
-                </label>
-              </>
-            ) : (
-              <>
-                <div className="notice">
-                  Signed up with Google? Create an API key in SparkyFitness under Settings → API
-                  keys and paste it here.
-                </div>
-                <label className="input">
-                  <input
-                    autoComplete="off"
-                    placeholder="Paste API key"
-                    value={apiKey}
-                    onChange={(e) => setApiKey(e.target.value)}
-                    required
-                    aria-label="API key"
-                  />
-                </label>
-              </>
-            )}
-          </>
-        )}
+      <SignInButtons busy={busy} run={run} google={signInWithGoogle} apple={signInWithApple}>
+        {notice && <div className="notice">{notice}</div>}
         <ErrorBox error={error} />
-        <button className="btn" disabled={busy}>
-          {busy ? <span className="spinner" /> : ticket ? 'Verify' : 'Sign in'}
-        </button>
-        {ticket ? (
-          <button type="button" className="btn ghost" onClick={() => setTicket(null)}>
-            Start over
-          </button>
-        ) : (
-          <Link to="/signup" state={location.state} className="btn secondary">
-            Create an account
-          </Link>
-        )}
-        {!ticket && (
-          <button
-            type="button"
-            className="btn ghost"
-            disabled={busy}
-            onClick={async () => {
-              setBusy(true);
-              setError(null);
-              try {
-                await loginDemo();
-                navigate(next, { replace: true });
-              } catch (err) {
-                setError(err);
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            Try the demo
-          </button>
-        )}
-        {DIRECT_AVAILABLE && !ticket && (
-          <Link to="/login/advanced" className="muted center" style={{ fontSize: 13, padding: 6 }}>
-            Advanced: API key or another server
-          </Link>
-        )}
-      </form>
-      <p
-        className="muted center"
-        style={{ fontSize: 12, marginTop: 'auto', paddingTop: 24, lineHeight: 1.5 }}
+      </SignInButtons>
+
+      <button
+        type="button"
+        className="btn ghost"
+        style={{ marginTop: 10 }}
+        disabled={busy !== null}
+        onClick={() => run('local', () => continueWithoutAccount())}
       >
-        Gauntlet reads your SparkyFitness data to score challenges. Your friends only see challenge
-        totals.
+        {busy === 'local' ? 'Starting…' : 'Try it without an account'}
+      </button>
+      <p className="muted" style={{ fontSize: 12, lineHeight: 1.5, marginTop: 8 }}>
+        Without an account you can see your own numbers and trends. Sign in any time to add friends
+        and start challenges.
       </p>
-      <LegalLinks />
+
+      <p
+        className="muted"
+        style={{ marginTop: 'auto', paddingTop: 28, textAlign: 'center', fontSize: 12 }}
+      >
+        <a href={COR925_URLS.privacy} target="_blank" rel="noreferrer">
+          Privacy Policy
+        </a>
+        {' · '}
+        <a href={COR925_URLS.deleteAccount} target="_blank" rel="noreferrer">
+          Delete Account
+        </a>
+      </p>
     </main>
+  );
+}
+
+/** Google and Apple buttons. Apple goes first on iPhone, as Apple's review guidelines expect. */
+export function SignInButtons({
+  busy,
+  run,
+  google,
+  apple,
+  children,
+}: {
+  busy: Busy;
+  run: (which: 'google' | 'apple', fn: () => Promise<void>) => void;
+  google: () => Promise<void>;
+  apple: () => Promise<void>;
+  children?: React.ReactNode;
+}) {
+  const g = (
+    <button
+      key="g"
+      type="button"
+      className="btn primary"
+      disabled={busy !== null}
+      onClick={() => run('google', google)}
+    >
+      {busy === 'google' ? 'Signing in…' : 'Continue with Google'}
+    </button>
+  );
+  const a = (
+    <button
+      key="a"
+      type="button"
+      className={platform === 'ios' ? 'btn primary' : 'btn secondary'}
+      disabled={busy !== null}
+      onClick={() => run('apple', apple)}
+    >
+      {busy === 'apple' ? 'Signing in…' : 'Continue with Apple'}
+    </button>
+  );
+  // Android: Sign in with Apple needs a web redirect; it is offered on iPhone and the web.
+  const buttons = platform === 'ios' ? [a, g] : platform === 'android' ? [g] : [g, a];
+  return (
+    <div className="stack">
+      {children}
+      {buttons}
+    </div>
   );
 }

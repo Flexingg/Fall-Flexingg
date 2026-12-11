@@ -2,14 +2,13 @@
 import type { CompareResponse, WorkoutDetail, WorkoutsResponse } from '@gauntlet/shared';
 import { useQuery } from '@tanstack/react-query';
 import { ApiError, get } from './api';
-import { session } from './session';
 
 export const useCompare = (userId: string, range: 'day' | 'week' | 'month') =>
   useQuery({
     queryKey: ['compare', userId, range] as const,
     queryFn: () =>
       get<CompareResponse>(`/api/users/${encodeURIComponent(userId)}/compare?range=${range}`),
-    enabled: !!userId && !session.direct,
+    enabled: !!userId,
     placeholderData: (prev) => prev,
   });
 
@@ -18,7 +17,7 @@ export const useWorkouts = (enabled = true) =>
   useQuery({
     queryKey: ['workouts', 30] as const,
     queryFn: () => get<WorkoutsResponse>('/api/me/workouts?days=30'),
-    enabled: enabled && !session.direct,
+    enabled: enabled,
     staleTime: 60_000,
   });
 
@@ -30,7 +29,7 @@ export const useWorkout = (id: string, ownerId: string | null) =>
       get<WorkoutDetail>(
         `/api/workouts/${encodeURIComponent(id)}${ownerId ? `?userId=${encodeURIComponent(ownerId)}` : ''}`,
       ),
-    enabled: !!id && !session.direct,
+    enabled: !!id,
     retry: (count, err) => !(err instanceof ApiError && err.status === 404) && count < 2,
   });
 

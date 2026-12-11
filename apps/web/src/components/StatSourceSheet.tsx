@@ -40,13 +40,12 @@ export function StatSourceSheet({
   label: string;
   onClose: () => void;
 }) {
-  const { user, mode } = useAuth();
+  const { user } = useAuth();
   const display = useDisplay();
   const q = useStatSource(date, metric);
   const hcApps = useHcApps();
   const drag = useSheetDrag(onClose);
   const r = q.data;
-  const direct = mode === 'direct';
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -105,9 +104,9 @@ export function StatSourceSheet({
                 </div>
               )}
               <p className="ss-why" data-testid="stat-source-why">
-                {whyThisSource(r, { direct })}
+                {whyThisSource(r)}
               </p>
-              {usesSourceOrder(r) && !direct && !user?.demo && (
+              {usesSourceOrder(r) && !user?.demo && (
                 <Link to="/sources" className="ss-link" onClick={onClose}>
                   Change which source counts <Icon name="chevron" size={12} />
                 </Link>

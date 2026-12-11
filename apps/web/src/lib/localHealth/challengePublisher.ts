@@ -35,7 +35,9 @@ export function extractChallengeDailyScores(
   if (def.transform === 'weight_goal') {
     if (!spec.weightGoal) return daily;
     const weightRows = rows
-      .filter((r) => r.metric === sourceMetric && r.date <= spec.endDate && Number.isFinite(r.value))
+      .filter(
+        (r) => r.metric === sourceMetric && r.date <= spec.endDate && Number.isFinite(r.value),
+      )
       .map((r) => ({ date: r.date, value: r.value }));
     const series = weightGoalSeries(weightRows, spec.weightGoal, spec.startDate);
     for (const pt of series) {

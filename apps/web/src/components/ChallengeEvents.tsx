@@ -12,7 +12,7 @@ const ICON = { workout: 'dumbbell', lift: 'dumbbell', fast: 'hourglass', day: 't
 
 /**
  * "What counted": the workouts, lift sessions and fasts behind each score for one day, read live
- * from each person's SparkyFitness. Only shown to people in the challenge, and only for challenges
+ * from each person's phone. Only shown to people in the challenge, and only for challenges
  * that turned Show Events on.
  */
 export function ChallengeEvents({ c }: { c: ChallengeDetail }) {
@@ -77,7 +77,7 @@ export function ChallengeEvents({ c }: { c: ChallengeDetail }) {
                       <small className="muted">Keeps workouts private</small>
                     )}
                     {g.status === 'unavailable' && (
-                      <small className="muted">SparkyFitness couldn't be reached</small>
+                      <small className="muted">Couldn't be reached</small>
                     )}
                     {g.status === 'ok' && g.events.length === 0 && (
                       <small className="muted">Nothing counted</small>

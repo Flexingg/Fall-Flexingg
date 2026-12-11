@@ -3,7 +3,6 @@ import type { FeedComment, FeedEvent, NudgeStatus } from '@gauntlet/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { del, get, post } from './api';
 import { keys } from './queries';
-import { session } from './session';
 
 export const socialKeys = {
   item: (id: string) => ['feed', 'item', id] as const,
@@ -15,7 +14,7 @@ export const useFeedItem = (id: string) =>
   useQuery({
     queryKey: socialKeys.item(id),
     queryFn: () => get<FeedEvent>(`/api/feed/${encodeURIComponent(id)}`),
-    enabled: !!id && !session.direct,
+    enabled: !!id,
     retry: false,
   });
 
@@ -23,14 +22,14 @@ export const useComments = (id: string) =>
   useQuery({
     queryKey: socialKeys.comments(id),
     queryFn: () => get<FeedComment[]>(`/api/feed/${encodeURIComponent(id)}/comments`),
-    enabled: !!id && !session.direct,
+    enabled: !!id,
   });
 
 export const useNudgeStatus = (userId: string, enabled = true) =>
   useQuery({
     queryKey: socialKeys.nudge(userId),
     queryFn: () => get<NudgeStatus>(`/api/nudges/status/${encodeURIComponent(userId)}`),
-    enabled: enabled && !!userId && !session.direct,
+    enabled: enabled && !!userId,
     staleTime: 15_000,
   });
 

@@ -13,11 +13,9 @@ import {
   type HcAppsResponse,
 } from '@gauntlet/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { get, put } from './api';
 import { loadHcAppOrder, saveHcAppOrder } from './hcAppOrder';
 import { loadOrigins } from './hcOrigins';
 import { timezone } from './platform';
-import { session } from './session';
 
 export const hcAppsKey = ['hc-apps'] as const;
 const SEEN_DAYS = 30;
@@ -39,12 +37,10 @@ async function directResponse(order: HcAppOrder): Promise<HcAppsResponse> {
 }
 
 async function fetchHcApps(): Promise<HcAppsResponse> {
-  if (session.direct) return directResponse(await loadHcAppOrder());
-  return get<HcAppsResponse>('/api/me/hc-apps');
+  return directResponse(await loadHcAppOrder());
 }
 
 export async function saveHcApps(order: HcAppOrder): Promise<HcAppsResponse> {
-  if (!session.direct) return put<HcAppsResponse>('/api/me/hc-apps', { order });
   const clean = cleanOrder(order);
   await saveHcAppOrder(clean);
   return directResponse(clean);

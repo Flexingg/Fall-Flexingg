@@ -7,11 +7,10 @@ import { Component, lazy, useEffect, type ComponentType, type ReactNode } from '
 import { reloadForStaleChunk } from '../lib/chunkReload';
 
 type Loader = () => Promise<{ default: ComponentType }>;
-const loaders: { load: Loader; admin: boolean }[] = [];
+const loaders: { load: Loader }[] = [];
 
 /** Like React.lazy, but remembered for prefetching, and a failed load reloads the app once. */
-/** `admin` screens are only prefetched for server admins. */
-export function lazyPage(load: Loader, opts: { admin?: boolean } = {}) {
+export function lazyPage(load: Loader) {
   const guarded: Loader = () =>
     load().catch((err: unknown) => {
       // Never resolves when a reload started: the page is about to be replaced. (Offline, a reload
@@ -20,12 +19,12 @@ export function lazyPage(load: Loader, opts: { admin?: boolean } = {}) {
         return new Promise<never>(() => undefined);
       throw err;
     });
-  loaders.push({ load, admin: !!opts.admin }); // prefetching must never reload the app
+  loaders.push({ load }); // prefetching must never reload the app
   return lazy(guarded);
 }
 
 /** Once the app is idle, fetch every on-demand screen one at a time (they stay in the HTTP cache). */
-export function RoutePrefetch({ enabled, admin }: { enabled: boolean; admin: boolean }) {
+export function RoutePrefetch({ enabled }: { enabled: boolean }) {
   useEffect(() => {
     if (!enabled) return;
     let cancelled = false;
@@ -37,8 +36,7 @@ export function RoutePrefetch({ enabled, admin }: { enabled: boolean; admin: boo
         : void (timer = setTimeout(fn, 1500));
     const next = () => {
       if (cancelled || i >= loaders.length) return;
-      const { load, admin: adminOnly } = loaders[i++]!;
-      if (adminOnly && !admin) return next();
+      const { load } = loaders[i++]!;
       load()
         .catch(() => undefined)
         .finally(() => idle(next));
@@ -49,7 +47,7 @@ export function RoutePrefetch({ enabled, admin }: { enabled: boolean; admin: boo
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [enabled, admin]);
+  }, [enabled]);
   return null;
 }
 

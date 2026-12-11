@@ -1,12 +1,11 @@
 /**
- * Turning notifications on for this device, with no outside service:
- *  - Browsers and the installed web app use Web Push, signed by the Gauntlet server's own keys.
- *  - The Android app has no Google services to receive pushes with, so a small background job
- *    (GauntletPush plugin) asks the Gauntlet server for new notifications every ~15 minutes.
+ * Turning notifications on for this device.
+ * Until the Cloud Functions that send pushes exist (launch plan, phase 2), phone notifications are
+ * off: the bell in the app is built on the phone from friends' requests and challenge changes.
  */
 import { registerPlugin } from '@capacitor/core';
-import { api, getApiBase, post } from './api';
-import { isNative, platform } from './platform';
+import { api, post } from './api';
+import { isNative, WEB_ORIGIN } from './platform';
 
 // ---------- Android app ----------
 
@@ -21,7 +20,8 @@ interface GauntletPushPlugin {
 }
 const GauntletPush = registerPlugin<GauntletPushPlugin>('GauntletPush');
 
-export const hasNativePush = isNative && platform === 'android';
+/** Phone notifications arrive with phase 2 (Firebase Cloud Messaging). */
+export const hasNativePush = false as boolean;
 
 export async function nativePushStatus(): Promise<{ enabled: boolean; blocked: boolean }> {
   const s = await GauntletPush.status();
@@ -33,7 +33,7 @@ export async function enableNativePush(): Promise<boolean> {
   const { granted } = await GauntletPush.requestPermission();
   if (!granted) return false;
   const { token } = await post<{ token: string }>('/api/push/device', { label: 'Android app' });
-  await GauntletPush.enable({ serverUrl: getApiBase(), token });
+  await GauntletPush.enable({ serverUrl: WEB_ORIGIN, token });
   return true;
 }
 

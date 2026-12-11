@@ -5,13 +5,5 @@ export {
   type LocalMetricEntry,
   type LocalWorkoutEvent,
 } from './store';
-export {
-  mapSaltToLocalMetrics,
-  type SaltFastEntry,
-  type SaltFoodEntry,
-  type SaltGoals,
-  type SaltSnapshot,
-  type SaltWaterEntry,
-  type SaltWeightEntry,
-} from './saltMapper';
+export { recordsToLocal, SLEEP_METRICS } from './ingest';
 export { extractChallengeDailyScores, type ChallengeScoreSpec } from './challengePublisher';

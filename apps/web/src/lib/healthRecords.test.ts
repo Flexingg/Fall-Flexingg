@@ -43,17 +43,14 @@ const s = (startDate: string, value: number, extra: Partial<Sample> = {}): Sampl
 });
 
 describe('permissions list', () => {
-  it('asks for every Android health type once, with no Apple-only ones', () => {
+  it('asks only for the types behind its metrics, once each', () => {
     expect(new Set(READ_TYPES).size).toBe(READ_TYPES.length);
-    for (const t of [
-      'heartRate',
-      'bloodPressure',
-      'dietaryWater',
-      'mindfulness',
-      'workouts',
-      'sleep',
-    ])
+    expect(READ_TYPES).toHaveLength(12);
+    for (const t of ['steps', 'restingHeartRate', 'dietaryWater', 'weight', 'workouts', 'sleep'])
       expect(READ_TYPES).toContain(t);
+    // Clinical vitals stay out, so store health reviews have less to question.
+    for (const t of ['bloodPressure', 'bloodGlucose', 'oxygenSaturation', 'heartRate'])
+      expect(READ_TYPES).not.toContain(t);
     for (const t of ['appleStandHour', 'appleSleepingWristTemperature', 'exerciseTime'])
       expect(READ_TYPES).not.toContain(t);
   });
@@ -61,11 +58,9 @@ describe('permissions list', () => {
   it('groups them in plain words', () => {
     expect(ACCESS_GROUPS.map((g) => g.title)).toEqual([
       'Activity',
-      'Body',
-      'Heart and vitals',
+      'Heart',
       'Sleep',
-      'Nutrition',
-      'Mind',
+      'Body & Nutrition',
     ]);
   });
 

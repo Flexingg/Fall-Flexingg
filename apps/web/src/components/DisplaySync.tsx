@@ -12,7 +12,7 @@ import { invalidateSyncedData } from '../lib/syncedData';
  * server (Trends highlights, workout summaries) is fetched again.
  */
 export function DisplaySync() {
-  const { user, mode, setUser } = useAuth();
+  const { user, setUser } = useAuth();
   const display = useDisplay();
   const qc = useQueryClient();
   const first = useRef(true);
@@ -25,7 +25,7 @@ export function DisplaySync() {
     invalidateSyncedData(qc);
   }, [display, qc]);
 
-  const unset = !!user && mode === 'server' && !user.demo && user.settings.units == null;
+  const unset = !!user && !user.demo && user.settings.units == null;
   useEffect(() => {
     if (!unset) return;
     // What is in effect now: this browser's choice if it has one, else the device's own defaults.

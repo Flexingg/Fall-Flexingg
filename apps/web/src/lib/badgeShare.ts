@@ -6,7 +6,6 @@
  */
 import { buildPalette, type BadgeView } from '@gauntlet/shared';
 import { BADGE_PATHS, MEDAL_COLORS, medalOf, type Medal } from '../components/BadgeIcon';
-import { getApiBase } from './api';
 import { earnedLine, tierLabelOf } from './badges';
 import { isNative } from './platform';
 import { accentHex, getTheme } from './theme';
@@ -93,9 +92,7 @@ export async function drawBadgeCard(card: BadgeCard): Promise<Blob> {
   }
   if (badge.imageUrl) {
     try {
-      const art = await loadImage(
-        badge.imageUrl.startsWith('/') ? getApiBase() + badge.imageUrl : badge.imageUrl,
-      );
+      const art = await loadImage(badge.imageUrl);
       ctx.save();
       ctx.beginPath();
       ctx.arc(W / 2, 510, 190, 0, Math.PI * 2);

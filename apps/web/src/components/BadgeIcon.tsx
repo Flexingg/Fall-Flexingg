@@ -11,7 +11,6 @@ import {
   type TierName,
 } from '@gauntlet/shared';
 import { useId } from 'react';
-import { getApiBase } from '../lib/api';
 import { accentHex } from '../lib/theme';
 import '../styles/badges.css';
 
@@ -157,7 +156,7 @@ export function BadgeIcon({
   const locked = !medal || hidden;
   const color = locked ? LOCKED : MEDAL_COLORS[medal];
   const glyph = BADGE_PATHS[icon] ?? BADGE_PATHS.medal;
-  const src = imageUrl ? (imageUrl.startsWith('/') ? getApiBase() + imageUrl : imageUrl) : null;
+  const src = imageUrl || null;
   return (
     <svg
       className={`bi${locked ? ' locked' : ''}${medal === 'platinum' ? ' platinum' : ''}`}

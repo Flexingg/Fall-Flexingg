@@ -1,6 +1,6 @@
 import {
   addDays,
-  BUILTIN_METRICS,
+  LAUNCH_METRICS,
   BASELINE_CHOICES,
   daysBetween,
   healthShareNote,
@@ -42,7 +42,7 @@ import { useAuth } from '../lib/auth';
 import { useDisplay } from '../lib/display';
 import { dateRange, unitLabel } from '../lib/format';
 import { timezone } from '../lib/platform';
-import { useCustomMetrics, useFriends, useLifts, useToday } from '../lib/queries';
+import { useFriends, useToday } from '../lib/queries';
 import { WeightGoalFields } from '../components/WeightGoal';
 import { teamsProblem, teamsRequest, TeamsSetup, type TeamsDraft } from '../components/TeamsSetup';
 import {
@@ -138,16 +138,16 @@ export function NewChallengePage() {
   const todayQ = useToday();
   const [name, setName] = useState('');
   const [metric, setMetric] = useState<Choice>('distance');
-  const [lift, setLift] = useState('');
-  const [liftKind, setLiftKind] = useState<'lift_max:' | 'lift_1rm:' | 'lift_e1rm:'>('lift_max:');
+  // Strength and custom metrics are not offered at launch (see LAUNCH_METRICS).
+  const lift = '';
+  const liftKind = 'lift_max:' as 'lift_max:' | 'lift_1rm:' | 'lift_e1rm:';
   const [raceSport, setRaceSport] = useState<PaceSport>('run');
   const [racePreset, setRacePreset] = useState<string>('5000');
   const [raceCustom, setRaceCustom] = useState('');
   const [shareHealth, setShareHealth] = useState(false);
   const [weightGoal, setWeightGoal] = useState<WeightGoalParams | null>(null);
-  const [customId, setCustomId] = useState('');
-  const [customAgg, setCustomAgg] = useState<'sum' | 'avg'>('sum');
-  const [customLower, setCustomLower] = useState(false);
+  const customAgg = 'sum' as 'sum' | 'avg';
+  const customLower = false;
   const [scoring, setScoring] = useState<ScoringMode>('total');
   const [mode, setMode] = useState<'versus' | 'solo'>('versus');
   const [soloKind, setSoloKind] = useState<SoloKind>('target');
@@ -161,8 +161,6 @@ export function NewChallengePage() {
   const [isPublic, setIsPublic] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  const customMetrics = useCustomMetrics(metric === CUSTOM);
-  const lifts = useLifts(metric === LIFT);
 
   const today = todayIn(timezone);
   const [customStart, setCustomStart] = useState(today);
@@ -226,7 +224,8 @@ export function NewChallengePage() {
   const healthNote = metricKey ? healthShareNote(metricKey) : null;
   const aggregate = isCustom ? customAgg : (def?.aggregate ?? 'sum');
   const needsTarget = def?.transform === 'weight_goal';
-  const customChoice = customMetrics.data?.find((m) => m.categoryId === customId);
+  // Custom SparkyFitness measurements are gone; old drafts can't pick one.
+  const customChoice = undefined as { categoryId: string; label: string; unit: string } | undefined;
   const unit = isCustom ? (customChoice?.unit ?? '') : (def?.unit ?? '');
   const solo = mode === 'solo';
   // Which kinds of solo challenge suit the chosen stat: running figures (weight, 1RM gain) can only
@@ -276,7 +275,7 @@ export function NewChallengePage() {
     [def, aggregate],
   );
   const scoringOk = scoringOptions.includes(scoring);
-  const liftLabel = lifts.data?.find((l) => l.key === lift)?.label;
+  const liftLabel = undefined as string | undefined;
   const placeholderName = isCustom
     ? (customChoice?.label ?? 'Custom')
     : isLift
@@ -352,19 +351,13 @@ export function NewChallengePage() {
   }
 
   const tilesFor = (group: MetricGroup) => [
-    ...BUILTIN_METRICS.filter((k) => METRICS[k].group === group).map((k) => ({
+    ...LAUNCH_METRICS.filter((k) => METRICS[k].group === group).map((k) => ({
       key: k as Choice,
       label: METRICS[k].label,
       icon: METRICS[k].icon,
     })),
-    ...(group === 'strength'
-      ? [{ key: LIFT as Choice, label: 'One exercise', icon: 'dumbbell' as const }]
-      : []),
     ...(group === 'activity'
       ? [{ key: RACE as Choice, label: 'Speed race', icon: 'timer' as const }]
-      : []),
-    ...(group === 'custom'
-      ? [{ key: CUSTOM as Choice, label: 'Custom', icon: 'plus' as const }]
       : []),
   ];
 
@@ -439,99 +432,11 @@ export function NewChallengePage() {
         </div>
       )}
 
-      {isLift && (
-        <div className="stack" style={{ marginTop: 10 }}>
-          <label className="input">
-            <select
-              value={lift}
-              onChange={(e) => setLift(e.target.value)}
-              aria-label="Exercise"
-              required
-            >
-              <option value="">
-                {lifts.isPending ? 'Loading your exercises…' : 'Choose an exercise'}
-              </option>
-              {lifts.data?.map((l) => (
-                <option key={l.key} value={l.key}>
-                  {l.label} · {l.sessions} {l.sessions === 1 ? 'session' : 'sessions'}
-                </option>
-              ))}
-            </select>
-          </label>
-          {lifts.data?.length === 0 && (
-            <div className="notice">
-              No weighted sets found yet. Connect Liftosaur or Hevy on Data sources, or log sets in
-              SparkyFitness.
-            </div>
-          )}
-          <Seg
-            label="Score on"
-            value={liftKind}
-            onChange={(v) => {
-              setLiftKind(v);
-              const d = metricDef(`${v}x` as MetricKey);
-              if (!d.scoring.includes(scoring)) setScoring(d.scoring[0]!);
-            }}
-            options={[
-              { value: 'lift_max:', label: 'Heaviest set' },
-              { value: 'lift_1rm:', label: 'Est. 1-rep max' },
-              { value: 'lift_e1rm:', label: '1RM gain %' },
-            ]}
-          />
-        </div>
-      )}
-
       {needsTarget && (
         <>
           <div className="lbl">Your target</div>
           <WeightGoalFields value={weightGoal} onChange={setWeightGoal} />
         </>
-      )}
-
-      {isCustom && (
-        <div className="stack" style={{ marginTop: 10 }}>
-          <label className="input">
-            <select
-              value={customId}
-              onChange={(e) => setCustomId(e.target.value)}
-              aria-label="Custom metric"
-              required
-            >
-              <option value="">
-                {customMetrics.isPending
-                  ? 'Loading your SparkyFitness metrics…'
-                  : 'Choose a SparkyFitness metric'}
-              </option>
-              {customMetrics.data?.map((m) => (
-                <option key={m.categoryId} value={m.categoryId}>
-                  {m.label}
-                  {m.unit ? ` (${m.unit})` : ''}
-                </option>
-              ))}
-            </select>
-          </label>
-          {customMetrics.data?.length === 0 && (
-            <div className="notice">
-              No custom measurements found. Create one in SparkyFitness under Check-in → Custom
-              measurements.
-            </div>
-          )}
-          <Seg
-            label="Combine days by"
-            value={customAgg}
-            onChange={setCustomAgg}
-            options={[
-              { value: 'sum', label: 'Add up days' },
-              { value: 'avg', label: 'Average days' },
-            ]}
-          />
-          <div className="row card" style={{ padding: '10px 14px' }}>
-            <span className="grow" style={{ fontSize: 14, fontWeight: 600 }}>
-              Lower is better
-            </span>
-            <Toggle checked={customLower} onChange={setCustomLower} label="Lower is better" />
-          </div>
-        </div>
       )}
     </>
   );
@@ -562,7 +467,7 @@ export function NewChallengePage() {
           <span>Name</span>
         </label>
 
-        {METRIC_GROUPS.map((g) => (
+        {METRIC_GROUPS.filter((g) => tilesFor(g.key).length > 0).map((g) => (
           <div key={g.key}>
             <div className="lbl">{g.label}</div>
             <div className="metric-grid" role="group" aria-label={g.label}>

@@ -13,17 +13,6 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-24.04
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_HOST_AUTH_METHOD: trust
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 3s --health-retries 10
-    env:
-      TEST_DATABASE_URL: postgres://postgres@localhost:5432/gauntlet_test
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -32,33 +21,15 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Create databases
-        run: |
-          psql -h localhost -U postgres -c "create database gauntlet_test"
-          psql -h localhost -U postgres -c "create database gauntlet_e2e"
       - run: pnpm typecheck
       - run: pnpm test
-      - name: Build PWA
+      - name: Build web app
         run: pnpm --filter @gauntlet/web build
-      - name: End-to-end (demo API + built PWA)
+      - name: End-to-end (built web app, no account)
         run: |
           pnpm --filter @gauntlet/web exec playwright install --with-deps chromium
-          # A stub release so the web app's "Download APK" card is exercised too.
-          mkdir -p "$RUNNER_TEMP/downloads"
-          head -c 4096 /dev/urandom > "$RUNNER_TEMP/downloads/gauntlet-latest.apk"
-          cp "$RUNNER_TEMP/downloads/gauntlet-latest.apk" "$RUNNER_TEMP/downloads/gauntlet-v0.0.0.apk"
-          echo '{"version":"v0.0.0","builtAt":"2026-01-01T00:00:00Z","sha256":"","file":"gauntlet-v0.0.0.apk","sizeBytes":4096}' > "$RUNNER_TEMP/downloads/latest.json"
-          DOWNLOADS_DIR="$RUNNER_TEMP/downloads" DATABASE_URL=postgres://postgres@localhost:5432/gauntlet_e2e PORT=8080 pnpm --filter @gauntlet/api demo &
-          for i in $(seq 1 60); do curl -sf localhost:8080/api/health && break; sleep 1; done
           mkdir -p screens
-          E2E_APK=1 SCREENSHOT_DIR=$PWD/screens pnpm --filter @gauntlet/web e2e
-      - name: End-to-end (direct mode, no Gauntlet server)
-        run: |
-          cd apps/web
-          VITE_ALLOW_DIRECT_IN_BROWSER=1 pnpm vite build --outDir dist-direct
-          pnpm vite preview --outDir dist-direct --port 4175 --strictPort &
-          for i in $(seq 1 30); do curl -sf localhost:4175 >/dev/null && break; sleep 1; done
-          E2E_DIRECT=1 E2E_BASE_URL=http://localhost:4175 SCREENSHOT_DIR=$PWD/../../screens pnpm exec playwright test e2e/direct.spec.ts
+          SCREENSHOT_DIR=$PWD/screens pnpm --filter @gauntlet/web e2e
       # Screenshots are a convenience: a full artifact quota mustn't fail the build.
       - uses: actions/upload-artifact@v4
         if: always()
@@ -86,131 +57,19 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Build web assets for Android
         run: pnpm --filter @gauntlet/web cap:sync
-      - name: Build Sparky debug APK
+      - name: Build debug APKs
         working-directory: apps/web/android
         env:
           GAUNTLET_VERSION_CODE: ${{ github.run_number }}
           GAUNTLET_VERSION_NAME: 0.1.${{ github.run_number }}
-        run: ./gradlew :app:assembleSparkyDebug :wear:assembleSparkyDebug --no-daemon
+        run: ./gradlew :app:assembleDebug :wear:assembleDebug :app:testDebugUnitTest --no-daemon
       - uses: actions/upload-artifact@v4
         continue-on-error: true
         with:
           name: gauntlet-android-debug
-          path: apps/web/android/app/build/outputs/apk/sparky/debug/*.apk
+          path: apps/web/android/app/build/outputs/apk/debug/*.apk
       - uses: actions/upload-artifact@v4
         continue-on-error: true
         with:
           name: gauntlet-wear-debug
-          path: apps/web/android/wear/build/outputs/apk/sparky/debug/*.apk
-
-  android-play:
-    name: Android Play Store preview (Cor925)
-    needs: test
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 21
-      - uses: ./.github/actions/setup-android-sdk
-      - run: pnpm install --frozen-lockfile
-      - name: Build Cor925 store web assets for Android
-        run: pnpm --filter @gauntlet/web cap:sync:play
-      - name: Prepare signing key
-        if: env.RAW_KEYSTORE_B64 != ''
-        env:
-          RAW_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          RAW_STORE_PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          RAW_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          RAW_KEY_PW: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          TARGET: ${{ runner.temp }}/gauntlet.jks
-        run: scripts/prepare-signing.sh
-      - name: Build signed Play preview APK
-        working-directory: apps/web/android
-        env:
-          GAUNTLET_VERSION_CODE: ${{ github.run_number }}
-          GAUNTLET_VERSION_NAME: 0.1.${{ github.run_number }}
-        run: |
-          if [ -n "${GAUNTLET_KEYSTORE_PATH:-}" ]; then
-            ./gradlew :app:assemblePlayRelease :wear:assemblePlayRelease --no-daemon
-            cp app/build/outputs/apk/play/release/app-play-release.apk "$RUNNER_TEMP/gauntlet-play-preview.apk"
-          else
-            ./gradlew :app:assemblePlayDebug :wear:assemblePlayDebug --no-daemon
-            cp app/build/outputs/apk/play/debug/app-play-debug.apk "$RUNNER_TEMP/gauntlet-play-preview.apk"
-          fi
-      - uses: actions/upload-artifact@v4
-        with:
-          name: gauntlet-play-preview
-          path: ${{ runner.temp }}/gauntlet-play-preview.apk
-      - name: Upload Play preview APK to GitHub Pre-Release
-        if: github.event_name == 'push' && github.ref_name == 'ccr-f457f725-kjkh3l'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          if gh release view play-preview-v0.1.0 >/dev/null 2>&1; then
-            gh release upload play-preview-v0.1.0 "$RUNNER_TEMP/gauntlet-play-preview.apk" --clobber
-          else
-            gh release create play-preview-v0.1.0 "$RUNNER_TEMP/gauntlet-play-preview.apk" --prerelease --title "Gauntlet Cor925 Play Preview (v0.1.0)"
-          fi
-
-  stack:
-    name: Whole backend (real SparkyFitness)
-    needs: test
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - name: Start Postgres, SparkyFitness and Gauntlet
-        run: |
-          {
-            for v in POSTGRES_PASSWORD GAUNTLET_DB_PASSWORD SPARKY_DB_PASSWORD SPARKY_APP_DB_PASSWORD; do
-              echo "$v=$(openssl rand -hex 24)"
-            done
-            echo "JWT_SECRET=$(openssl rand -hex 32)"
-            echo "ENCRYPTION_KEY=$(openssl rand -base64 32)"
-            echo "BETTER_AUTH_SECRET=$(openssl rand -base64 32)"
-            echo "SPARKY_API_ENCRYPTION_KEY=$(openssl rand -hex 32)"
-          } > "$RUNNER_TEMP/stack.env"
-          docker compose -f deploy/docker-compose.yml --env-file "$RUNNER_TEMP/stack.env" up -d --build
-          for i in $(seq 1 90); do
-            curl -sf localhost:8080/api/health >/dev/null && curl -sf localhost:3004/api/health >/dev/null && break
-            sleep 2
-          done
-      - name: SparkyFitness server reaches the Garmin service
-        run: |
-          docker compose -f deploy/docker-compose.yml --env-file "$RUNNER_TEMP/stack.env" exec -T sparky-api \
-            sh -c 'test "$GARMIN_MICROSERVICE_URL" = http://sparky-garmin:8000 && wget -qO- -T 10 "$GARMIN_MICROSERVICE_URL/openapi.json" | grep -q "\"openapi\""'
-      - name: App sign-in returns are handed to Gauntlet
-        run: |
-          loc="$(curl -s -o /dev/null -w '%{redirect_url}' 'http://localhost:3004/strava/callback?code=x&state=y')"
-          test "$loc" = 'http://localhost:8080/oauth/strava?code=x&state=y' || { echo "got: $loc"; exit 1; }
-      - name: Linking apps against the real SparkyFitness (Hevy key, wger switch, provider records)
-        run: deploy/connections-smoke.sh http://localhost:8080
-      - name: Smoke test (sign up, push steps, sync, read back)
-        run: deploy/smoke.sh http://localhost:8080 http://localhost:3004
-      - name: Sleep (a night sent partway, then whole, then again)
-        run: |
-          SPARKY_PSQL="docker compose -f deploy/docker-compose.yml --env-file $RUNNER_TEMP/stack.env exec -T db psql -U postgres -d sparkyfitness_db -At -c" \
-            deploy/sleep-smoke.sh http://localhost:8080
-      - name: Logs
-        if: failure()
-        run: docker compose -f deploy/docker-compose.yml --env-file "$RUNNER_TEMP/stack.env" logs --tail 200
-
-  docker:
-    needs: test
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/build-push-action@v6
-        with:
-          context: .
-          push: false
-          tags: gauntlet:ci
+          path: apps/web/android/wear/build/outputs/apk/debug/*.apk

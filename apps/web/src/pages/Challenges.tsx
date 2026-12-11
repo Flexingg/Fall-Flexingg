@@ -6,34 +6,20 @@ import { Icon } from '../components/Icon';
 import { Empty, ErrorBox, Header, Screen, Seg } from '../components/ui';
 import { SkeletonList } from '../components/Skeleton';
 import { daysLeftText, fmt, fmtSolo } from '../lib/format';
-import { IS_STORE_BUILD } from '../lib/platform';
-import { useChallenges, useDiscover } from '../lib/queries';
-import { Cor925ChallengesPage } from './Cor925Challenges';
+import { useChallenges } from '../lib/queries';
 
 export function ChallengesPage() {
-  if (IS_STORE_BUILD) return <Cor925ChallengesPage />;
-  return <ServerChallengesPage />;
-}
-
-function ServerChallengesPage() {
   const q = useChallenges();
-  const [tab, setTab] = useState<'live' | 'discover' | 'done'>('live');
-  const discover = useDiscover(!IS_STORE_BUILD && tab === 'discover');
+  const [tab, setTab] = useState<'live' | 'done'>('live');
   const list = (q.data ?? []).filter((c) =>
     tab === 'live' ? c.status !== 'completed' : c.status === 'completed',
   );
   const invites = list.filter((c) => c.myState === 'invited');
   const mine = list.filter((c) => c.myState === 'joined');
-  const tabOptions: { value: 'live' | 'discover' | 'done'; label: string }[] = IS_STORE_BUILD
-    ? [
-        { value: 'live', label: 'Mine' },
-        { value: 'done', label: 'Finished' },
-      ]
-    : [
-        { value: 'live', label: 'Mine' },
-        { value: 'discover', label: 'Discover' },
-        { value: 'done', label: 'Finished' },
-      ];
+  const tabOptions: { value: 'live' | 'done'; label: string }[] = [
+    { value: 'live', label: 'Mine' },
+    { value: 'done', label: 'Finished' },
+  ];
 
   return (
     <Screen>
@@ -52,9 +38,7 @@ function ServerChallengesPage() {
       />
       <Seg label="Show" value={tab} onChange={setTab} options={tabOptions} />
       <div style={{ height: 14 }} />
-      {!IS_STORE_BUILD && tab === 'discover' ? (
-        <Discover q={discover} />
-      ) : (
+      {
         <>
           <ErrorBox error={q.error} />
           {q.isPending && <SkeletonList rows={3} avatar={44} />}
@@ -89,35 +73,8 @@ function ServerChallengesPage() {
             </div>
           )}
         </>
-      )}
+      }
     </Screen>
-  );
-}
-
-function Discover({ q }: { q: ReturnType<typeof useDiscover> }) {
-  return (
-    <>
-      <ErrorBox error={q.error} />
-      {q.isPending && <SkeletonList rows={3} avatar={44} />}
-      {q.data && !q.data.canJoin && (
-        <div className="notice" style={{ marginBottom: 12 }}>
-          Your profile is private. <Link to="/me">Go public</Link> to join these challenges.
-        </div>
-      )}
-      {q.data && q.data.challenges.length === 0 && (
-        <div className="list">
-          <Empty title="No public challenges right now">
-            Start one and switch on “Public” so anyone can join.
-            <div style={{ marginTop: 14 }}>
-              <Link to="/c/new" className="btn sm" style={{ display: 'inline-flex' }}>
-                New challenge
-              </Link>
-            </div>
-          </Empty>
-        </div>
-      )}
-      {q.data && q.data.challenges.length > 0 && <ChallengeList items={q.data.challenges} />}
-    </>
   );
 }
 

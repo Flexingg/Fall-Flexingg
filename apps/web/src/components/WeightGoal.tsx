@@ -84,8 +84,8 @@ export function WeightGoalFields({
         />
       </div>
       <small className="muted" style={{ lineHeight: 1.45 }}>
-        You're scored on how much of your own target you reach, from your last weigh-in in
-        SparkyFitness before the start. Nobody sees your weight.
+        You're scored on how much of your own target you reach, from your last weigh-in before the
+        start. Your weight never leaves your phone.
       </small>
     </div>
   );

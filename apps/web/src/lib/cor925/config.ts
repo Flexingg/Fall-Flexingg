@@ -15,8 +15,7 @@ export const COR925_URLS = {
   home: 'https://cor925.com',
   privacy: 'https://cor925.com/privacy',
   deleteAccount: 'https://cor925.com/delete-account',
-  friendInvite: (code: string) => `https://gauntlet.cor925.com/f/${code}`,
-  challengeInvite: (code: string) => `https://gauntlet.cor925.com/c/${code}`,
+  invite: (code: string) => `https://gauntlet.cor925.com/j/${code}`,
 } as const;
 
 /**

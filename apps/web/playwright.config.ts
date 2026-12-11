@@ -1,8 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
 /**
- * Runs against the demo API (apps/api: `pnpm demo`) and the built web app.
- * CI starts both; locally: `pnpm --filter @gauntlet/api demo` then `pnpm e2e`.
+ * Runs against the built web app (`pnpm build` first). No server: the app keeps everything on the
+ * device until someone signs in, which is the path these tests take.
  */
 export default defineConfig({
   testDir: './e2e',

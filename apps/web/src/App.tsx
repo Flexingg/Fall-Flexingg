@@ -3,21 +3,20 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { WidgetBridge } from './components/WidgetBridge';
-import { AppBanner } from './components/AppBanner';
 import { DisplaySync } from './components/DisplaySync';
 import { PredictiveBack } from './components/PredictiveBack';
 import { PullToRefresh } from './components/PullToRefresh';
 import { Shortcuts } from './components/Shortcuts';
 import { AutoRefresh } from './lib/freshness';
-import { ConnectServer } from './components/ConnectServer';
 import { LaunchSplash, shouldShowSplash } from './components/LaunchSplash';
 import { ToastHost } from './components/ui';
 import { useAuth } from './lib/auth';
 import { useDisplay } from './lib/display';
 import { syncHealthConnectIfDue } from './lib/health';
-import { syncLocalHealthConnect } from './lib/cor925/storeSession';
+import { publishScores } from './lib/local/scores';
 import { invalidateSyncedData } from './lib/syncedData';
-import { IS_STORE_BUILD, isNative } from './lib/platform';
+import { isNative } from './lib/platform';
+import { NeedsAccount } from './components/NeedsAccount';
 import { useWallpaper } from './lib/queries';
 import { publishWallpaper } from './lib/wallpaper';
 import { BadgeCelebration } from './components/BadgeCelebration';
@@ -25,31 +24,11 @@ import { DayPage } from './pages/Day';
 import { ChallengesPage } from './pages/Challenges';
 import { FriendsPage } from './pages/Friends';
 import { LoginPage } from './pages/Login';
-import { SignupPage } from './pages/Signup';
 import { TodayPage } from './pages/Today';
 import { TrendsPage } from './pages/Trends';
 import { LoadFailed, RoutePrefetch, lazyPage } from './components/lazyPage';
 
 // Screens off the main tabs load on demand and are fetched quietly once the app is idle.
-const AdminPage = lazyPage(() => import('./pages/Admin').then((m) => ({ default: m.AdminPage })), {
-  admin: true,
-});
-const AdminBadgesPage = lazyPage(
-  () => import('./pages/AdminBadges').then((m) => ({ default: m.AdminBadgesPage })),
-  { admin: true },
-);
-const AdminChallengesPage = lazyPage(
-  () => import('./pages/AdminChallenges').then((m) => ({ default: m.AdminChallengesPage })),
-  { admin: true },
-);
-const AdminUserPage = lazyPage(
-  () => import('./pages/AdminUser').then((m) => ({ default: m.AdminUserPage })),
-  { admin: true },
-);
-const AdminUsersPage = lazyPage(
-  () => import('./pages/AdminUsers').then((m) => ({ default: m.AdminUsersPage })),
-  { admin: true },
-);
 const BadgesPage = lazyPage(() =>
   import('./pages/Badges').then((m) => ({ default: m.BadgesPage })),
 );
@@ -77,9 +56,6 @@ const RecapPage = lazyPage(() => import('./pages/Recap').then((m) => ({ default:
 const ReviewPage = lazyPage(() =>
   import('./pages/Review').then((m) => ({ default: m.ReviewPage })),
 );
-const OAuthReturnPage = lazyPage(() =>
-  import('./pages/OAuthReturn').then((m) => ({ default: m.OAuthReturnPage })),
-);
 const ProfilePage = lazyPage(() =>
   import('./pages/Profile').then((m) => ({ default: m.ProfilePage })),
 );
@@ -106,28 +82,12 @@ const PhoneAppsPage = lazyPage(() =>
 );
 
 function Private({ children }: { children: ReactNode }) {
-  const { status, user, mode } = useAuth();
+  const { status } = useAuth();
   const location = useLocation();
   if (status === 'loading') return <Splash />;
-  // Opened with no network (just woke up): signed in, but the profile hasn't arrived. It keeps trying.
-  if (status === 'signedIn' && !user && mode === 'server')
-    return <Splash note="Can’t reach Gauntlet. Trying again…" />;
   if (status === 'signedOut')
     return <Navigate to="/login" replace state={{ next: location.pathname + location.search }} />;
   return children;
-}
-
-/** Friends, challenges and invites live on a Gauntlet server; in direct mode offer to connect one. */
-function NeedsServer({ what, children }: { what: string; children: ReactNode }) {
-  const { mode } = useAuth();
-  return mode === 'direct' ? <ConnectServer what={what} /> : children;
-}
-
-/** Server admin pages: anyone else is sent home. */
-function AdminOnly({ children }: { children: ReactNode }) {
-  const { user, mode } = useAuth();
-  if (!user) return <Splash />;
-  return user.isAdmin && mode !== 'direct' ? children : <Navigate to="/" replace />;
 }
 
 function Splash({ note }: { note?: string }) {
@@ -187,9 +147,6 @@ function NativeBridge() {
         openNotification(url);
         const m = /\/j\/([\w-]+)/.exec(url);
         if (m) navigate(`/j/${m[1]}`);
-        // An app's sign-in page sent the person back: finish connecting it.
-        const o = /\/oauth\/(\w+)(\?[^#]*)?/.exec(url);
-        if (o) navigate(`/oauth/${o[1]}${o[2] ?? ''}`);
         // The home-screen widget's challenge line (gauntlet-widget://open/c/<id>).
         const w = /^gauntlet-widget:\/\/open\/c\/([\w-]+)/.exec(url);
         if (w) navigate(`/c/${w[1]}`);
@@ -206,14 +163,14 @@ function NativeBridge() {
   }, [navigate]);
   useEffect(() => {
     if (!isNative || status !== 'signedIn' || !user?.settings.healthConnectSync) return;
+    // Read the latest from Health Connect / Apple Health, then share today's challenge scores.
     const run = () =>
-      IS_STORE_BUILD
-        ? syncLocalHealthConnect(14)
-            .then((r) => (r.synced ? invalidateSyncedData(qc) : undefined))
-            .catch(() => undefined)
-        : syncHealthConnectIfDue()
-            .then((sent) => (sent ? invalidateSyncedData(qc) : undefined))
-            .catch(() => undefined);
+      syncHealthConnectIfDue()
+        .then(async (sent) => {
+          await publishScores().catch(() => undefined);
+          if (sent) await invalidateSyncedData(qc);
+        })
+        .catch(() => undefined);
     run();
     const sub = CapApp.addListener('resume', run);
     return () => {
@@ -229,7 +186,7 @@ function NativeBridge() {
 }
 
 export function App() {
-  const { status, user } = useAuth();
+  const { status } = useAuth();
   useDisplay(); // a change of units or clock re-renders every screen
   const [splash, setSplash] = useState(shouldShowSplash);
   return (
@@ -242,9 +199,8 @@ export function App() {
         <DisplaySync />
         <WidgetBridge />
         <AutoRefresh />
-        <RoutePrefetch enabled={status === 'signedIn'} admin={!IS_STORE_BUILD && !!user?.isAdmin} />
+        <RoutePrefetch enabled={status === 'signedIn'} />
         {status === 'signedIn' && <PullToRefresh />}
-        {!IS_STORE_BUILD && <AppBanner />}
         <LoadFailed>
           <Suspense fallback={null}>
             <Routes>
@@ -261,35 +217,13 @@ export function App() {
                 }
               />
               <Route
-                path="/login/advanced"
-                element={
-                  status === 'signedIn' ? (
-                    <Navigate to="/" replace />
-                  ) : status === 'loading' ? (
-                    <Splash />
-                  ) : (
-                    <LoginPage advanced />
-                  )
-                }
-              />
-              <Route
-                path="/signup"
-                element={
-                  status === 'signedIn' ? (
-                    <Navigate to="/" replace />
-                  ) : status === 'loading' ? (
-                    <Splash />
-                  ) : (
-                    <SignupPage />
-                  )
-                }
-              />
-              <Route
                 path="/j/:code"
                 element={
-                  <NeedsServer what="Invite">
-                    <JoinPage />
-                  </NeedsServer>
+                  <Private>
+                    <NeedsAccount what="Invite">
+                      <JoinPage />
+                    </NeedsAccount>
+                  </Private>
                 }
               />
               <Route
@@ -320,9 +254,9 @@ export function App() {
                 path="/challenges"
                 element={
                   <Private>
-                    <NeedsServer what="Challenges">
+                    <NeedsAccount what="Challenges">
                       <ChallengesPage />
-                    </NeedsServer>
+                    </NeedsAccount>
                   </Private>
                 }
               />
@@ -330,9 +264,9 @@ export function App() {
                 path="/c/new"
                 element={
                   <Private>
-                    <NeedsServer what="New challenge">
+                    <NeedsAccount what="New challenge">
                       <NewChallengePage />
-                    </NeedsServer>
+                    </NeedsAccount>
                   </Private>
                 }
               />
@@ -340,9 +274,9 @@ export function App() {
                 path="/c/:id"
                 element={
                   <Private>
-                    <NeedsServer what="Challenge">
+                    <NeedsAccount what="Challenge">
                       <ChallengeDetailPage />
-                    </NeedsServer>
+                    </NeedsAccount>
                   </Private>
                 }
               />
@@ -350,9 +284,9 @@ export function App() {
                 path="/c/:id/result"
                 element={
                   <Private>
-                    <NeedsServer what="Result">
+                    <NeedsAccount what="Result">
                       <ResultPage />
-                    </NeedsServer>
+                    </NeedsAccount>
                   </Private>
                 }
               />
@@ -360,9 +294,9 @@ export function App() {
                 path="/feed/:eventId"
                 element={
                   <Private>
-                    <NeedsServer what="Activity">
+                    <NeedsAccount what="Activity">
                       <FeedItemPage />
-                    </NeedsServer>
+                    </NeedsAccount>
                   </Private>
                 }
               />
@@ -370,9 +304,9 @@ export function App() {
                 path="/friends"
                 element={
                   <Private>
-                    <NeedsServer what="Friends">
+                    <NeedsAccount what="Friends">
                       <FriendsPage />
-                    </NeedsServer>
+                    </NeedsAccount>
                   </Private>
                 }
               />
@@ -380,9 +314,9 @@ export function App() {
                 path="/u/:id"
                 element={
                   <Private>
-                    <NeedsServer what="Profiles">
+                    <NeedsAccount what="Profiles">
                       <ProfilePage />
-                    </NeedsServer>
+                    </NeedsAccount>
                   </Private>
                 }
               />
@@ -390,9 +324,9 @@ export function App() {
                 path="/badges/timeline"
                 element={
                   <Private>
-                    <NeedsServer what="Badges">
+                    <NeedsAccount what="Badges">
                       <BadgeTimelinePage />
-                    </NeedsServer>
+                    </NeedsAccount>
                   </Private>
                 }
               />
@@ -400,9 +334,9 @@ export function App() {
                 path="/u/:id/badges/timeline"
                 element={
                   <Private>
-                    <NeedsServer what="Badges">
+                    <NeedsAccount what="Badges">
                       <BadgeTimelinePage />
-                    </NeedsServer>
+                    </NeedsAccount>
                   </Private>
                 }
               />
@@ -410,9 +344,9 @@ export function App() {
                 path="/badges"
                 element={
                   <Private>
-                    <NeedsServer what="Badges">
+                    <NeedsAccount what="Badges">
                       <BadgesPage />
-                    </NeedsServer>
+                    </NeedsAccount>
                   </Private>
                 }
               />
@@ -420,9 +354,9 @@ export function App() {
                 path="/u/:id/badges"
                 element={
                   <Private>
-                    <NeedsServer what="Badges">
+                    <NeedsAccount what="Badges">
                       <BadgesPage />
-                    </NeedsServer>
+                    </NeedsAccount>
                   </Private>
                 }
               />
@@ -430,9 +364,9 @@ export function App() {
                 path="/workouts/:id"
                 element={
                   <Private>
-                    <NeedsServer what="Workout details">
+                    <NeedsAccount what="Workout details">
                       <WorkoutPage />
-                    </NeedsServer>
+                    </NeedsAccount>
                   </Private>
                 }
               />
@@ -441,16 +375,6 @@ export function App() {
                 element={
                   <Private>
                     <TrendsPage />
-                  </Private>
-                }
-              />
-              <Route
-                path="/oauth/:provider"
-                element={
-                  <Private>
-                    <NeedsServer what="Connect app">
-                      <OAuthReturnPage />
-                    </NeedsServer>
                   </Private>
                 }
               />
@@ -490,9 +414,9 @@ export function App() {
                 path="/notifications"
                 element={
                   <Private>
-                    <NeedsServer what="Notifications">
+                    <NeedsAccount what="Notifications">
                       <NotificationsPage />
-                    </NeedsServer>
+                    </NeedsAccount>
                   </Private>
                 }
               />
@@ -500,9 +424,9 @@ export function App() {
                 path="/me/notifications"
                 element={
                   <Private>
-                    <NeedsServer what="Notifications">
+                    <NeedsAccount what="Notifications">
                       <NotificationSettingsPage />
-                    </NeedsServer>
+                    </NeedsAccount>
                   </Private>
                 }
               />
@@ -510,9 +434,9 @@ export function App() {
                 path="/recap/:week"
                 element={
                   <Private>
-                    <NeedsServer what="Weekly recap">
+                    <NeedsAccount what="Weekly recap">
                       <RecapPage />
-                    </NeedsServer>
+                    </NeedsAccount>
                   </Private>
                 }
               />
@@ -520,9 +444,9 @@ export function App() {
                 path="/review/:period"
                 element={
                   <Private>
-                    <NeedsServer what="Year in review">
+                    <NeedsAccount what="Year in review">
                       <ReviewPage />
-                    </NeedsServer>
+                    </NeedsAccount>
                   </Private>
                 }
               />
@@ -531,56 +455,6 @@ export function App() {
                 element={
                   <Private>
                     <WallpaperPage />
-                  </Private>
-                }
-              />
-              <Route
-                path="/admin"
-                element={
-                  <Private>
-                    <AdminOnly>
-                      <AdminPage />
-                    </AdminOnly>
-                  </Private>
-                }
-              />
-              <Route
-                path="/admin/badges"
-                element={
-                  <Private>
-                    <AdminOnly>
-                      <AdminBadgesPage />
-                    </AdminOnly>
-                  </Private>
-                }
-              />
-              <Route
-                path="/admin/users"
-                element={
-                  <Private>
-                    <AdminOnly>
-                      <AdminUsersPage />
-                    </AdminOnly>
-                  </Private>
-                }
-              />
-              <Route
-                path="/admin/users/:id"
-                element={
-                  <Private>
-                    <AdminOnly>
-                      <AdminUserPage />
-                    </AdminOnly>
-                  </Private>
-                }
-              />
-              <Route
-                path="/admin/challenges"
-                element={
-                  <Private>
-                    <AdminOnly>
-                      <AdminChallengesPage />
-                    </AdminOnly>
                   </Private>
                 }
               />
