@@ -11,6 +11,10 @@ export const COR925_ANDROID_APP_ID = '1:83345790157:android:484c1452102eebf02085
 export const COR925_WEB_CLIENT_ID =
   '83345790157-6ogmjulner6bk7g85mu2q0h96h69fg4f.apps.googleusercontent.com' as const;
 
+/** OAuth client for the iPhone app (Firebase iOS app `1:83345790157:ios:bb791cfbeae2c594208584`). */
+export const COR925_IOS_CLIENT_ID =
+  '83345790157-tk3eg12ddrm2950riogjvrsmhdrh2of7.apps.googleusercontent.com' as const;
+
 export const COR925_URLS = {
   home: 'https://cor925.com',
   privacy: 'https://cor925.com/privacy',

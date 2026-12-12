@@ -12,7 +12,7 @@ import {
 } from '../lib/health';
 import { cancelPhoneImport, runPhoneImport, usePhoneImport, type PhoneStep } from '../lib/history';
 import { stepLabel, stepPercent, type HistoryAccess } from '../lib/historyPlan';
-import { isNative } from '../lib/platform';
+import { HEALTH_APP, isNative } from '../lib/platform';
 import { ErrorBox, toast } from './ui';
 import { invalidateSyncedData } from '../lib/syncedData';
 
@@ -104,7 +104,7 @@ export function HistoryImport() {
       )}
       {isNative && !user?.settings.healthConnectSync && !busy && (
         <small className="muted">
-          Turn on Health Connect above to include this phone’s history.
+          Turn on {HEALTH_APP} above to include this phone’s history.
         </small>
       )}
 

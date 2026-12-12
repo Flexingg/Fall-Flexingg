@@ -125,3 +125,26 @@ jobs:
         with:
           name: gauntlet-wear-debug
           path: apps/web/android/wear/build/outputs/apk/debug/*.apk
+
+  # The iPhone app builds for the simulator, unsigned, so it compiles on every change without an
+  # Apple account. Signed TestFlight builds are .github/workflows/ios.yml.
+  ios:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build web assets for iOS
+        working-directory: apps/web
+        run: pnpm exec vite build --mode native && pnpm exec cap sync ios
+      - name: Build for the iOS simulator
+        working-directory: apps/web/ios/App
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO build | tail -40
+          test "${PIPESTATUS[0]}" -eq 0

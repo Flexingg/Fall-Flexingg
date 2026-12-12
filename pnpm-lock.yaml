@@ -57,6 +57,9 @@ importers:
       '@capacitor/haptics':
         specifier: ^8.0.2
         version: 8.0.2(@capacitor/core@8.5.2)
+      '@capacitor/ios':
+        specifier: ^8.5.2
+        version: 8.5.2(@capacitor/core@8.5.2)
       '@capacitor/preferences':
         specifier: ^8.0.1
         version: 8.0.1(@capacitor/core@8.5.2)
@@ -72,6 +75,9 @@ importers:
       '@fontsource-variable/inter':
         specifier: ^5.3.0
         version: 5.3.0
+      '@gauntlet/ios-native':
+        specifier: workspace:*
+        version: link:../../packages/ios-native
       '@gauntlet/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -124,6 +130,8 @@ importers:
       vitest:
         specifier: ^3.2.4
         version: 3.2.7(@types/node@22.20.4)(terser@5.51.2)(tsx@4.23.15)
+
+  packages/ios-native: {}
 
   packages/shared:
     dependencies:

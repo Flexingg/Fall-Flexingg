@@ -1,0 +1,15 @@
+{
+  "name": "@gauntlet/ios-native",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Gauntlet's own iPhone plugins: Sign in with Apple and Google sign-in (Swift, Capacitor).",
+  "capacitor": {
+    "ios": {
+      "src": "ios"
+    }
+  },
+  "files": [
+    "ios/Sources",
+    "Package.swift"
+  ]
+}

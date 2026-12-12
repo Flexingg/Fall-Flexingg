@@ -159,6 +159,10 @@ See the bottom of this file; each phase step is ticked as it lands.
       for background reads) and "Phone notifications" (Notifications). No Google services or
       `google-services.json` needed. It replaces the old server-polling job.
 - [ ] Phase 3.2 iPhone: HealthKit background delivery (with Phase 4).
+- [x] Phase 4.1 iOS project (`apps/web/ios`, Swift Package Manager): Apple Health, native Sign in with
+      Apple and Google sign-in (`packages/ios-native`), invite links, Android-only screens hidden.
+      CI builds it for the simulator; `.github/workflows/ios.yml` uploads signed builds to
+      TestFlight from GitHub's macOS runners (no Mac needed). Setup and what's left: `docs/ios.md`.
 - [x] Phase 7.1 Signed-in end-to-end test against the Firebase emulators with Cor925's real rules
       (`apps/web/e2e/cloud`, `pnpm --filter @gauntlet/web e2e:cloud`): sign in, start a challenge
       from a template, a second person opens the invite link, signs in and joins. It found and fixed

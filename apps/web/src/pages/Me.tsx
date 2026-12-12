@@ -10,7 +10,7 @@ import { Avatar, ErrorBox, Header, Screen, toast, Toggle } from '../components/u
 import { del, patch } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { loadVibration, setVibration } from '../lib/haptics';
-import { isNative } from '../lib/platform';
+import { isAndroid, isNative } from '../lib/platform';
 import { LegalLinks } from '../components/LegalLinks';
 import { useReviewList } from '../lib/reviewQueries';
 import { monthName } from '@gauntlet/shared';
@@ -111,7 +111,7 @@ export function MePage() {
           <div className="grow t">Data sources & privacy</div>
           <Icon name="chevron" size={18} />
         </Link>
-        {isNative && (
+        {isAndroid && (
           <Link to="/me/wallpaper" className="item">
             <Icon name="moon" size={20} />
             <div className="grow t">Live wallpaper</div>

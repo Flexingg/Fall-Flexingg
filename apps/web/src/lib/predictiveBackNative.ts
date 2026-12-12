@@ -5,7 +5,7 @@
  * only `invoked` arrives. On the web there is no plugin: the browser handles back itself.
  */
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
-import { isNative } from './platform';
+import { isAndroid, isNative } from './platform';
 
 interface BackEvent {
   /** 0 = swiped in from the left edge, 1 = from the right. */
@@ -25,7 +25,7 @@ const Plugin = registerPlugin<PredictiveBackPlugin>('PredictiveBack');
 
 /** Turn Android's back callback on or off. Never throws (an older app build has no plugin). */
 export function setNativeBackEnabled(enabled: boolean): void {
-  if (!isNative) return;
+  if (!isAndroid) return;
   Plugin.setEnabled({ enabled }).catch(() => undefined);
 }
 
@@ -56,6 +56,8 @@ export function listenForBack(sink: BackSink): () => void {
     window.addEventListener(BACK_TEST_EVENT, on);
     return () => window.removeEventListener(BACK_TEST_EVENT, on);
   }
+  // iPhone has no system back for the app to animate.
+  if (!isAndroid) return () => undefined;
   const subs = [
     Plugin.addListener('backStarted', (e) => sink.started(e.edge)),
     Plugin.addListener('backProgress', (e) => sink.progress(e.progress ?? 0, e.edge)),

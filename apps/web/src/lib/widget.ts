@@ -5,7 +5,7 @@
 import { registerPlugin } from '@capacitor/core';
 import { withWidgetPalette, type WidgetSnapshot } from '@gauntlet/shared';
 import { createChangeGate, debounced } from './changeGate';
-import { isNative } from './platform';
+import { isAndroid } from './platform';
 import { getTheme } from './theme';
 
 interface GauntletWidgetPlugin {
@@ -39,7 +39,7 @@ const flush = debounced(() => {
 
 /** Queues the numbers for the widget; sends only if they changed (updatedAt aside), after a quiet moment. */
 export async function publishWidget(snapshot: WidgetSnapshot): Promise<void> {
-  if (!isNative) return;
+  if (!isAndroid) return;
   latest = snapshot;
   flush();
 }

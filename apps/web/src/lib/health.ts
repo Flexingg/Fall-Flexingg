@@ -110,7 +110,7 @@ let pause = createYielder();
 
 export async function healthAvailable(): Promise<{ available: boolean; reason?: string }> {
   if (!isNative)
-    return { available: false, reason: 'Health Connect is only available in the Android app.' };
+    return { available: false, reason: 'Health data is only available in the phone app.' };
   try {
     return await Health.isAvailable();
   } catch (err) {
