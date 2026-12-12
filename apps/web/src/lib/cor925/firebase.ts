@@ -9,9 +9,12 @@ import {
   OAuthProvider,
   connectAuthEmulator,
   getAuth,
+  indexedDBLocalPersistence,
+  initializeAuth,
   signInWithCredential,
   signInWithPopup,
   signOut,
+  updateProfile,
   type Auth,
   type User,
 } from 'firebase/auth';
@@ -30,14 +33,22 @@ import { isNative, platform } from '../platform';
 import {
   COR925_APP_KEY,
   COR925_FIREBASE_CONFIG,
+  COR925_IOS_CLIENT_ID,
   COR925_USE_EMULATORS,
   COR925_WEB_CLIENT_ID,
 } from './config';
 
 interface GoogleAuthNative {
-  signIn(opts: { webClientId: string }): Promise<{ idToken: string }>;
+  /** Android uses `webClientId`; iPhone signs in with its own `iosClientId`. */
+  signIn(opts: { webClientId: string; iosClientId?: string }): Promise<{ idToken: string }>;
 }
 const GoogleAuth = registerPlugin<GoogleAuthNative>('GoogleAuth');
+
+/** iPhone: Sign in with Apple through the system sheet (packages/ios-native). */
+interface AppleAuthNative {
+  signIn(): Promise<{ idToken: string; rawNonce: string; givenName?: string; familyName?: string }>;
+}
+const AppleAuth = registerPlugin<AppleAuthNative>('AppleAuth');
 
 let appInstance: FirebaseApp | null = null;
 let authInstance: Auth | null = null;
@@ -46,7 +57,12 @@ let dbInstance: Firestore | null = null;
 export function getCor925Firebase(): { app: FirebaseApp; auth: Auth; db: Firestore } {
   if (!appInstance) {
     appInstance = getApps()[0] ?? initializeApp(COR925_FIREBASE_CONFIG);
-    authInstance = getAuth(appInstance);
+    // In the iPhone app's web view getAuth() can hang loading its popup helper, which native
+    // sign-in never uses; keep the session in IndexedDB as on the web.
+    authInstance =
+      isNative && platform === 'ios'
+        ? initializeAuth(appInstance, { persistence: indexedDBLocalPersistence })
+        : getAuth(appInstance);
     dbInstance = isNative
       ? initializeFirestore(appInstance, { experimentalForceLongPolling: true })
       : getFirestore(appInstance);
@@ -106,8 +122,11 @@ export async function signInWithGoogleCor925(): Promise<User> {
   if (testUser) {
     const token = JSON.stringify({ ...testUser, email_verified: true });
     user = (await signInWithCredential(auth, GoogleAuthProvider.credential(token))).user;
-  } else if (isNative && platform === 'android') {
-    const { idToken } = await GoogleAuth.signIn({ webClientId: COR925_WEB_CLIENT_ID });
+  } else if (isNative && (platform === 'android' || platform === 'ios')) {
+    const { idToken } = await GoogleAuth.signIn({
+      webClientId: COR925_WEB_CLIENT_ID,
+      iosClientId: COR925_IOS_CLIENT_ID,
+    });
     const cred = GoogleAuthProvider.credential(idToken);
     const res = await signInWithCredential(auth, cred);
     user = res.user;
@@ -124,6 +143,18 @@ export async function signInWithGoogleCor925(): Promise<User> {
 export async function signInWithAppleCor925(): Promise<User> {
   const { auth, db } = getCor925Firebase();
   const provider = new OAuthProvider('apple.com');
+  if (isNative && platform === 'ios') {
+    const a = await AppleAuth.signIn();
+    const res = await signInWithCredential(
+      auth,
+      provider.credential({ idToken: a.idToken, rawNonce: a.rawNonce }),
+    );
+    // Apple only shares the name the first time; Firebase doesn't keep it from the token.
+    const name = [a.givenName, a.familyName].filter(Boolean).join(' ');
+    if (name && !res.user.displayName) await updateProfile(res.user, { displayName: name });
+    await touchCor925UserProfile(db, res.user);
+    return res.user;
+  }
   provider.addScope('email');
   provider.addScope('name');
   const res = await signInWithPopup(auth, provider);

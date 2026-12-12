@@ -16,7 +16,7 @@ import { syncHealthConnectIfDue } from './lib/health';
 import { publishScores } from './lib/local/scores';
 import { configureBackground } from './lib/background';
 import { invalidateSyncedData } from './lib/syncedData';
-import { isNative } from './lib/platform';
+import { isAndroid, isNative } from './lib/platform';
 import { NeedsAccount } from './components/NeedsAccount';
 import { useWallpaper } from './lib/queries';
 import { publishWallpaper } from './lib/wallpaper';
@@ -186,8 +186,8 @@ function NativeBridge() {
       sub.then((h) => h.remove());
     };
   }, [status, user?.settings.healthConnectSync, qc]);
-  // Keep the live wallpaper's copy of today's numbers current while the app is open.
-  const wallpaper = useWallpaper(isNative && status === 'signedIn');
+  // Keep the live wallpaper's copy of today's numbers current while the app is open (Android).
+  const wallpaper = useWallpaper(isAndroid && status === 'signedIn');
   useEffect(() => {
     if (wallpaper.data) publishWallpaper(wallpaper.data).catch(() => undefined);
   }, [wallpaper.data]);

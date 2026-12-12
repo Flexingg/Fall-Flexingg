@@ -7,7 +7,7 @@
  */
 import { registerPlugin } from '@capacitor/core';
 import type { HcOrigin } from '@gauntlet/shared';
-import { isNative } from './platform';
+import { isAndroid } from './platform';
 
 interface AppLabelsPlugin {
   labels(options: { packages: string[] }): Promise<{ labels: Record<string, string> }>;
@@ -21,7 +21,7 @@ const known = new Map<string, string | null>();
 /** Android's names for these packages; any it doesn't know are left out. Never throws. */
 export async function lookupAppLabels(packages: string[]): Promise<Record<string, string>> {
   const asked = [...new Set(packages)].filter((p) => p && !known.has(p));
-  if (asked.length && isNative) {
+  if (asked.length && isAndroid) {
     try {
       const { labels } = await AppLabels.labels({ packages: asked });
       for (const p of asked) known.set(p, labels?.[p]?.trim() || null);

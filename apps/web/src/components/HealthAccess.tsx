@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react';
 import '../styles/hc16.css';
 import { askHealthAccessAgain, healthAllowed, openHealthSettings } from '../lib/health';
 import { accessRows, accessSummary } from '../lib/healthRecords';
-import { isNative } from '../lib/platform';
+import { HEALTH_APP, isIos, isNative } from '../lib/platform';
 import { Icon } from './Icon';
 
 /**
  * Settings > Data sources > Health Connect: what Gauntlet is allowed to read, in plain words and
- * grouped, with a button to ask again and one to open Health Connect itself. Android only.
+ * grouped, with a button to ask again and one to open Health Connect itself. In the phone app
+ * (on iPhone, Apple Health doesn't say what was allowed, and can't be opened from here).
  */
 export function HealthAccess() {
   const [allowed, setAllowed] = useState<string[] | null>(null);
@@ -50,7 +51,7 @@ export function HealthAccess() {
       {open && (
         <div className="item hc-access" id="hc-access">
           {allowed === null ? (
-            <small className="muted">Health Connect didn't say. Open it to check.</small>
+            <small className="muted">{HEALTH_APP} didn't say. Open it to check.</small>
           ) : (
             accessRows(allowed).map((g) => (
               <section key={g.title}>
@@ -68,14 +69,18 @@ export function HealthAccess() {
           )}
           <p className="muted">
             Anything not allowed is skipped. Gauntlet only reads, and keeps it on this phone.
+            {isIos &&
+              ' To change what Gauntlet can read, open the Health app, tap your picture, then Apps → Gauntlet.'}
           </p>
           <div className="hc-actions">
             <button className="btn sm" onClick={askAgain} disabled={busy}>
               Ask again
             </button>
-            <button className="btn sm secondary" onClick={() => openHealthSettings()}>
-              Open Health Connect
-            </button>
+            {!isIos && (
+              <button className="btn sm secondary" onClick={() => openHealthSettings()}>
+                Open Health Connect
+              </button>
+            )}
           </div>
         </div>
       )}
